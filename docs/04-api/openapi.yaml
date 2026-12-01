@@ -1,0 +1,842 @@
+openapi: 3.1.0
+info:
+  title: Railway Ticket Booking System API
+  version: "2.0.0"
+  description: |
+    REST API for the RTBS Bangladesh MVP.
+    The server is authoritative for availability, fare, role, and payment state.
+    Browser redirects from SSLCOMMERZ are informational; only the IPN/reconciliation flow changes payment state.
+servers:
+  - url: /api/v1
+tags:
+  - name: Health
+  - name: Auth
+  - name: Search
+  - name: Bookings
+  - name: Payments
+  - name: Admin Stations
+  - name: Admin Trains
+  - name: Admin Routes
+  - name: Admin Schedules
+  - name: Admin Users
+  - name: Admin Reports
+  - name: Internal Cron
+security:
+  - bearerAuth: []
+  - betterAuthSession: []
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      servers:
+        - url: /
+      summary: Service health
+      responses:
+        "200":
+          description: Healthy
+        "503":
+          $ref: "#/components/responses/503"
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Register a passenger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Registered
+        "400":
+          $ref: "#/components/responses/400"
+        "429":
+          $ref: "#/components/responses/429"
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1 }
+      responses:
+        "200": { description: Email verified }
+        "400": { $ref: "#/components/responses/400" }
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "202": { description: Generic accepted response }
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+        "401": { $ref: "#/components/responses/401" }
+        "423": { $ref: "#/components/responses/423" }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate Better Auth session
+      responses:
+        "200": { description: Rotated session }
+        "401": { $ref: "#/components/responses/401" }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current session
+      responses:
+        "204": { description: Logged out }
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "202": { description: Generic accepted response }
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 1 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200": { description: Password reset; sessions revoked }
+        "400": { $ref: "#/components/responses/400" }
+  /auth/me:
+    get:
+      tags: [Auth]
+      responses:
+        "200": { description: Current profile }
+        "401": { $ref: "#/components/responses/401" }
+    patch:
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                phone: { type: string, maxLength: 20 }
+      responses:
+        "200": { description: Updated profile }
+        "400": { $ref: "#/components/responses/400" }
+  /auth/me/password:
+    patch:
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, password]
+              properties:
+                currentPassword: { type: string, minLength: 1 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "200": { description: Password changed; sessions handled by Better Auth }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+  /trips/search:
+    get:
+      tags: [Search]
+      security: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{2,8}$" } }
+        - { name: to, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{2,8}$" } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: passengers, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 4, default: 1 } }
+      responses:
+        "200":
+          description: Segment-aware trip list
+        "400": { $ref: "#/components/responses/400" }
+        "429": { $ref: "#/components/responses/429" }
+  /trips/{scheduleId}:
+    get:
+      tags: [Search]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/scheduleId"
+        - { name: from, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{2,8}$" } }
+        - { name: to, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{2,8}$" } }
+      responses:
+        "200": { description: Trip detail }
+        "404": { $ref: "#/components/responses/404" }
+  /trips/{scheduleId}/seat-map:
+    get:
+      tags: [Search]
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/scheduleId"
+        - { name: from, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{2,8}$" } }
+        - { name: to, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{2,8}$" } }
+      responses:
+        "200": { description: Live seat availability }
+        "404": { $ref: "#/components/responses/404" }
+  /bookings:
+    post:
+      tags: [Bookings]
+      summary: Create an idempotent booking hold
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+      responses:
+        "201": { description: Booking and hold created }
+        "400": { $ref: "#/components/responses/400" }
+        "409": { $ref: "#/components/responses/409" }
+    get:
+      tags: [Bookings]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [pending_payment, confirmed, cancelled, expired] } }
+      responses:
+        "200": { description: My bookings page }
+  /bookings/{id}:
+    parameters:
+      - $ref: "#/components/parameters/bookingId"
+    get:
+      tags: [Bookings]
+      parameters:
+        - $ref: "#/components/parameters/auditReason"
+      responses:
+        "200": { description: Booking detail }
+        "404": { $ref: "#/components/responses/404" }
+  /bookings/by-pnr/{pnr}:
+    get:
+      tags: [Bookings]
+      parameters:
+        - { name: pnr, in: path, required: true, schema: { type: string, pattern: "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$" } }
+        - $ref: "#/components/parameters/auditReason"
+      responses:
+        "200": { description: Booking found for authorized caller }
+        "404": { $ref: "#/components/responses/404" }
+  /bookings/{id}/payment-session:
+    post:
+      tags: [Payments]
+      parameters:
+        - $ref: "#/components/parameters/bookingId"
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        "200": { description: Existing or newly created SSLCOMMERZ checkout session }
+        "409": { $ref: "#/components/responses/409" }
+        "502": { $ref: "#/components/responses/502" }
+  /bookings/{id}/cancel:
+    post:
+      tags: [Bookings]
+      parameters:
+        - $ref: "#/components/parameters/bookingId"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200": { description: Cancelled or already cancelled; refund is null }
+        "409": { $ref: "#/components/responses/409" }
+  /bookings/{id}/ticket:
+    get:
+      tags: [Bookings]
+      parameters:
+        - $ref: "#/components/parameters/bookingId"
+      responses:
+        "200":
+          description: Printable HTML ticket
+          content:
+            text/html:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/404" }
+  /webhooks/sslcommerz/ipn:
+    post:
+      tags: [Payments]
+      security: []
+      description: SSLCOMMERZ IPN; payload is validated through the provider validation API before state changes.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200": { description: Handled or orphaned idempotently }
+        "400": { $ref: "#/components/responses/400" }
+  /webhooks/sslcommerz/success:
+    get:
+      tags: [Payments]
+      security: []
+      summary: Informational browser redirect; never changes state
+      responses:
+        "302": { description: Redirect to frontend booking page }
+    post:
+      tags: [Payments]
+      security: []
+      summary: Informational browser redirect; never changes state
+      responses:
+        "302": { description: Redirect to frontend booking page }
+  /webhooks/sslcommerz/fail:
+    get:
+      tags: [Payments]
+      security: []
+      responses:
+        "302": { description: Redirect to frontend booking page }
+    post:
+      tags: [Payments]
+      security: []
+      responses:
+        "302": { description: Redirect to frontend booking page }
+  /webhooks/sslcommerz/cancel:
+    get:
+      tags: [Payments]
+      security: []
+      responses:
+        "302": { description: Redirect to frontend booking page }
+    post:
+      tags: [Payments]
+      security: []
+      responses:
+        "302": { description: Redirect to frontend booking page }
+  /admin/stations:
+    get:
+      tags: [Admin Stations]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: Station page }
+    post:
+      tags: [Admin Stations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, city, timezone]
+              properties:
+                code: { type: string, pattern: "^[A-Z]{2,8}$" }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                city: { type: string, minLength: 1, maxLength: 100 }
+                timezone: { type: string, enum: [Asia/Dhaka] }
+      responses:
+        "201": { description: Station created }
+  /admin/stations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/stationId"
+    get:
+      tags: [Admin Stations]
+      responses:
+        "200": { description: Station detail }
+        "404": { $ref: "#/components/responses/404" }
+    patch:
+      tags: [Admin Stations]
+      responses:
+        "200": { description: Station updated }
+    delete:
+      tags: [Admin Stations]
+      responses:
+        "200": { description: Station deactivated }
+  /admin/trains:
+    get:
+      tags: [Admin Trains]
+      responses:
+        "200": { description: Owned-or-all train page }
+    post:
+      tags: [Admin Trains]
+      responses:
+        "201": { description: Train created }
+  /admin/trains/{id}:
+    parameters:
+      - $ref: "#/components/parameters/trainId"
+    get:
+      tags: [Admin Trains]
+      responses:
+        "200": { description: Train detail }
+    patch:
+      tags: [Admin Trains]
+      responses:
+        "200": { description: Train updated }
+  /admin/routes:
+    get:
+      tags: [Admin Routes]
+      parameters:
+        - { name: trainId, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Route page }
+    post:
+      tags: [Admin Routes]
+      responses:
+        "201": { description: Draft route created }
+  /admin/routes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/routeId"
+    get:
+      tags: [Admin Routes]
+      responses:
+        "200": { description: Route detail }
+    patch:
+      tags: [Admin Routes]
+      responses:
+        "200": { description: Draft route updated }
+  /admin/routes/{id}/publish:
+    post:
+      tags: [Admin Routes]
+      parameters:
+        - $ref: "#/components/parameters/routeId"
+      responses:
+        "200": { description: Immutable route published }
+  /admin/schedules:
+    get:
+      tags: [Admin Schedules]
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: trainId, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Schedule page }
+    post:
+      tags: [Admin Schedules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trainId, routeId, serviceDate, departureTime]
+              properties:
+                trainId: { type: string }
+                routeId: { type: string }
+                serviceDate: { type: string, format: date }
+                departureTime: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+      responses:
+        "201": { description: Schedule and seats created }
+        "409": { $ref: "#/components/responses/409" }
+  /admin/schedules/{id}:
+    parameters:
+      - $ref: "#/components/parameters/scheduleId"
+    get:
+      tags: [Admin Schedules]
+      responses:
+        "200": { description: Schedule detail }
+    patch:
+      tags: [Admin Schedules]
+      responses:
+        "200": { description: Schedule updated before bookings }
+  /admin/schedules/{id}/cancel:
+    post:
+      tags: [Admin Schedules]
+      parameters:
+        - $ref: "#/components/parameters/scheduleId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "202": { description: Schedule cancellation queued }
+  /admin/schedules/{id}/seats:
+    get:
+      tags: [Admin Schedules]
+      parameters:
+        - $ref: "#/components/parameters/scheduleId"
+      responses:
+        "200": { description: Seat and allocation view }
+  /admin/bookings:
+    get:
+      tags: [Bookings]
+      parameters:
+        - { name: pnr, in: query, schema: { type: string } }
+        - { name: email, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: status, in: query, schema: { type: string, enum: [pending_payment, confirmed, cancelled, expired] } }
+        - $ref: "#/components/parameters/auditReason"
+      responses:
+        "200": { description: Audited staff booking search }
+  /admin/bookings/{id}:
+    parameters:
+      - $ref: "#/components/parameters/bookingId"
+    get:
+      tags: [Bookings]
+      parameters:
+        - $ref: "#/components/parameters/auditReason"
+      responses:
+        "200": { description: Audited booking detail }
+  /admin/bookings/{id}/cancel:
+    post:
+      tags: [Bookings]
+      parameters:
+        - $ref: "#/components/parameters/bookingId"
+        - $ref: "#/components/parameters/auditReason"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200": { description: Booking cancelled; no refund }
+  /admin/users:
+    get:
+      tags: [Admin Users]
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [passenger, train_operator, admin] } }
+        - { name: status, in: query, schema: { type: string, enum: [active, suspended] } }
+      responses:
+        "200": { description: User page }
+  /admin/users/{id}/role:
+    patch:
+      tags: [Admin Users]
+      parameters:
+        - $ref: "#/components/parameters/userId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { type: string, enum: [passenger, train_operator, admin] }
+      responses:
+        "200": { description: Role changed and sessions/recovery handled }
+        "409": { $ref: "#/components/responses/409" }
+  /admin/users/{id}/status:
+    patch:
+      tags: [Admin Users]
+      parameters:
+        - $ref: "#/components/parameters/userId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, suspended] }
+      responses:
+        "200": { description: Status changed }
+        "409": { $ref: "#/components/responses/409" }
+  /admin/payments:
+    get:
+      tags: [Payments]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [initiated, pending, succeeded, failed, cancelled, flagged] } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200": { description: Payment page }
+  /admin/payments/{id}:
+    get:
+      tags: [Payments]
+      parameters:
+        - $ref: "#/components/parameters/paymentId"
+      responses:
+        "200": { description: Payment detail }
+  /admin/payments/{id}/note:
+    patch:
+      tags: [Payments]
+      parameters:
+        - $ref: "#/components/parameters/paymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note, resolved]
+              properties:
+                note: { type: string, minLength: 10, maxLength: 500 }
+                resolved: { type: boolean }
+      responses:
+        "200": { description: Resolution note saved; no refund call }
+  /admin/reports/sales:
+    get:
+      tags: [Admin Reports]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: trainId, in: query, schema: { type: string } }
+        - { name: groupBy, in: query, schema: { type: string, enum: [day, train, route] } }
+      responses:
+        "200": { description: Sales totals and series }
+  /admin/reports/occupancy:
+    get:
+      tags: [Admin Reports]
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: trainId, in: query, schema: { type: string } }
+      responses:
+        "200": { description: Segment occupancy report }
+  /admin/audit-logs:
+    get:
+      tags: [Admin Reports]
+      parameters:
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: entityType, in: query, schema: { type: string } }
+        - { name: entityId, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200": { description: Audit log page }
+  /admin/settings:
+    get:
+      tags: [Admin Reports]
+      responses:
+        "200": { description: Fixed MVP settings }
+  /internal/cron/expire-holds:
+    get:
+      tags: [Internal Cron]
+      security:
+        - cronSecret: []
+      responses:
+        "200": { description: Expired holds processed }
+        "401": { description: Invalid cron secret }
+  /internal/cron/send-emails:
+    get:
+      tags: [Internal Cron]
+      security:
+        - cronSecret: []
+      responses:
+        "200": { description: Email batch processed }
+  /internal/cron/reconcile-payments:
+    get:
+      tags: [Internal Cron]
+      security:
+        - cronSecret: []
+      responses:
+        "200": { description: Payment reconciliation batch processed }
+  /internal/cron/process-schedule-cancellations:
+    get:
+      tags: [Internal Cron]
+      security:
+        - cronSecret: []
+      responses:
+        "200": { description: Schedule fan-out batch processed }
+  /internal/cron/complete-schedules:
+    get:
+      tags: [Internal Cron]
+      security:
+        - cronSecret: []
+      responses:
+        "200": { description: Completed schedules processed }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    betterAuthSession:
+      type: apiKey
+      in: cookie
+      name: better-auth.session
+    cronSecret:
+      type: http
+      scheme: bearer
+  parameters:
+    scheduleId: { name: scheduleId, in: path, required: true, schema: { type: string } }
+    bookingId: { name: id, in: path, required: true, schema: { type: string } }
+    stationId: { name: id, in: path, required: true, schema: { type: string } }
+    trainId: { name: id, in: path, required: true, schema: { type: string } }
+    routeId: { name: id, in: path, required: true, schema: { type: string } }
+    userId: { name: id, in: path, required: true, schema: { type: string } }
+    paymentId: { name: id, in: path, required: true, schema: { type: string } }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    auditReason:
+      name: X-Audit-Reason
+      in: header
+      required: false
+      schema: { type: string, minLength: 10, maxLength: 500 }
+  schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email }
+        phone: { type: string, maxLength: 20 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    Passenger:
+      type: object
+      additionalProperties: false
+      required: [name, age, gender]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        age: { type: integer, minimum: 1, maximum: 120 }
+        gender: { type: string, enum: [male, female, other] }
+    CreateBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [scheduleId, fromSeq, toSeq, passengers, seatSelection]
+      properties:
+        scheduleId: { type: string }
+        fromSeq: { type: integer, minimum: 0 }
+        toSeq: { type: integer, minimum: 1 }
+        passengers:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/Passenger" }
+        seatSelection:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [auto] }
+                positionPreference: { type: string, enum: [window, aisle] }
+            - type: object
+              additionalProperties: false
+              required: [mode, seats]
+              properties:
+                mode: { type: string, enum: [specific] }
+                seats:
+                  type: array
+                  minItems: 1
+                  maxItems: 4
+                  uniqueItems: true
+                  items: { type: string }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+            requestId: { type: string }
+  responses:
+    "400":
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "401":
+      description: Unauthenticated
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "404":
+      description: Missing or hidden resource
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "409":
+      description: State or inventory conflict
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "423":
+      description: Account locked
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "429":
+      description: Rate limited
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "502":
+      description: Payment provider unavailable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    "503":
+      description: Service unavailable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
