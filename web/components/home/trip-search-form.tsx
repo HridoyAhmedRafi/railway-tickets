@@ -39,7 +39,8 @@ function Field({
   label: string
   children: React.ReactNode
   className?: string
-}) {  return (
+}) {
+  return (
     <div className={cn("bg-paper px-4 pt-2.5 pb-3 md:px-5", className)}>
       <label
         htmlFor={htmlFor}
@@ -78,7 +79,7 @@ function StationSelect({
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? "search-error" : undefined}
           onChange={(event) => onChange(event.target.value)}
-          className={cn(controlClass, "cursor-pointer pr-6 [color-scheme:light]")}
+          className={cn(controlClass, "cursor-pointer pr-6 scheme-light")}
         >
           <option value="" disabled className="bg-paper text-ink-muted">
             Select station
@@ -173,7 +174,7 @@ function TripSearchForm() {
       method="get"
       noValidate
       onSubmit={handleSubmit}
-      className="overflow-hidden rounded-[18px] border border-forest-900/10 border-t-[3px] border-t-saffron-500 bg-forest-900/10 shadow-[0_28px_60px_-32px_rgba(7,33,26,0.55)]"
+      className="overflow-hidden rounded-[18px] border border-t-[3px] border-forest-900/10 border-t-saffron-500 bg-forest-900/10 shadow-[0_28px_60px_-32px_rgba(7,33,26,0.55)]"
     >
       <div className="grid grid-cols-1 gap-px lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,0.85fr)_auto]">
         <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)]">
@@ -214,7 +215,7 @@ function TripSearchForm() {
               error?.field === "journey-date" ? "search-error" : undefined
             }
             onInput={() => setError(null)}
-            className={cn(controlClass, "tabular-nums [color-scheme:light]")}
+            className={cn(controlClass, "tabular-nums scheme-light")}
           />
         </Field>
 
@@ -224,7 +225,7 @@ function TripSearchForm() {
               id="passengers"
               name="passengers"
               defaultValue="1"
-              className={cn(controlClass, "cursor-pointer pr-6 [color-scheme:light]")}
+              className={cn(controlClass, "cursor-pointer pr-6 scheme-light")}
             >
               {[1, 2, 3, 4].map((count) => (
                 <option key={count} value={count} className="bg-paper text-ink">

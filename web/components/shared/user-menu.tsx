@@ -39,13 +39,13 @@ function UserMenu({ name, email, role, image }: UserMenuProps) {
         <span className="min-w-0 truncate">{name}</span>
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 text-ink-muted transition-transform group-data-[popup-open]:rotate-180 motion-reduce:transition-none"
+          className="size-4 shrink-0 text-ink-muted transition-transform group-data-popup-open:rotate-180 motion-reduce:transition-none"
         />
       </Menu.Trigger>
 
       <Menu.Portal>
         <Menu.Positioner sideOffset={8} align="end" className="z-60">
-          <Menu.Popup className="w-72 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-xl border border-forest-900/12 bg-paper p-1.5 shadow-[0_18px_40px_-18px_rgba(7,33,26,0.45)] transition-[opacity,transform] duration-150 data-[starting-style]:scale-97 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none">
+          <Menu.Popup className="w-72 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-xl border border-forest-900/12 bg-paper p-1.5 shadow-[0_18px_40px_-18px_rgba(7,33,26,0.45)] transition-[opacity,transform] duration-150 data-[ending-style]:opacity-0 data-[starting-style]:scale-97 data-[starting-style]:opacity-0 motion-reduce:transition-none">
             <div className="px-2.5 pt-2 pb-2.5">
               <p className="truncate text-[14.5px] font-semibold text-forest-900">
                 {name}

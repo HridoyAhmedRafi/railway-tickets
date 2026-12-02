@@ -79,7 +79,7 @@ function FieldFrame({
       {hint ? (
         <p
           id={`${id}-hint`}
-          className="mt-1.5 text-[12.5px] leading-[1.5] text-ink-muted"
+          className="mt-1.5 text-[12.5px] leading-normal text-ink-muted"
         >
           {hint}
         </p>
