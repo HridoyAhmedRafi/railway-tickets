@@ -3,8 +3,19 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, TrainTrack, X } from "lucide-react"
+import {
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Menu,
+  TrainTrack,
+  X,
+} from "lucide-react"
 
+import { UserAvatar } from "@/components/shared/user-avatar"
+import { UserMenu } from "@/components/shared/user-menu"
+import { useSignOut } from "@/hooks/use-sign-out"
+import { useSession } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 const navItems = [
@@ -28,15 +39,27 @@ const secondaryActionClass = cn(
   "px-4 font-medium text-ink-muted hover:bg-forest-900/5 hover:text-forest-900 focus-visible:ring-forest-600 max-md:h-12 max-md:border max-md:border-forest-900/25 max-md:px-5 max-md:text-[15px] max-md:text-forest-900"
 )
 
+const mobileAccountLinkClass =
+  "flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] font-medium text-forest-900 hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
+
 function SiteHeader() {
   const pathname = usePathname()
+  const { data: session, isPending } = useSession()
+  const { signOutUser, pending: signingOut, failed: signOutFailed } =
+    useSignOut()
   const [open, setOpen] = React.useState(false)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
   const panelId = "site-menu"
+  const user = session?.user
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href)
+
+  async function handleSignOut() {
+    const signedOut = await signOutUser()
+    if (signedOut) setOpen(false)
+  }
 
   React.useEffect(() => {
     if (!open) return
@@ -114,12 +137,27 @@ function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-1.5 md:flex">
-          <Link href="/login" className={secondaryActionClass}>
-            Sign in
-          </Link>
-          <Link href="/register" className={primaryActionClass}>
-            Get started
-          </Link>
+          {isPending ? (
+            <div
+              aria-hidden="true"
+              className="h-11 w-44 animate-pulse rounded-lg bg-forest-900/8 motion-reduce:animate-none"
+            />
+          ) : user ? (
+            <UserMenu
+              name={user.name}
+              email={user.email}
+              image={user.image}
+            />
+          ) : (
+            <>
+              <Link href="/login" className={secondaryActionClass}>
+                Sign in
+              </Link>
+              <Link href="/register" className={primaryActionClass}>
+                Get started
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -166,22 +204,80 @@ function SiteHeader() {
               {item.label}
             </Link>
           ))}
-          <div className="mt-3 grid gap-2">
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className={secondaryActionClass}
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/register"
-              onClick={() => setOpen(false)}
-              className={primaryActionClass}
-            >
-              Get started
-            </Link>
-          </div>
+
+          {isPending ? null : user ? (
+            <div className="mt-3 border-t border-forest-900/10 pt-3">
+              <div className="flex items-center gap-3 px-1 pb-2">
+                <UserAvatar name={user.name} image={user.image} className="size-9" />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold text-forest-900">
+                    {user.name}
+                  </p>
+                  <p className="truncate text-[13px] text-ink-muted">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/dashboard"
+                onClick={() => setOpen(false)}
+                className={mobileAccountLinkClass}
+              >
+                <LayoutDashboard
+                  className="size-4 shrink-0 text-ink-muted"
+                  aria-hidden="true"
+                />
+                Dashboard
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                className={cn(
+                  mobileAccountLinkClass,
+                  "w-full text-left disabled:opacity-70"
+                )}
+              >
+                {signingOut ? (
+                  <Loader2
+                    className="size-4 shrink-0 animate-spin text-ink-muted"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <LogOut
+                    className="size-4 shrink-0 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                )}
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+
+              {signOutFailed ? (
+                <p role="alert" className="px-1 pt-1 text-[13px] font-medium text-alert">
+                  Couldn&apos;t sign out. Try again.
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div className="mt-3 grid gap-2">
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className={secondaryActionClass}
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/register"
+                onClick={() => setOpen(false)}
+                className={primaryActionClass}
+              >
+                Get started
+              </Link>
+            </div>
+          )}
         </nav>
       </div>
     </header>
