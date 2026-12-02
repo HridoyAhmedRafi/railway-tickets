@@ -35,6 +35,18 @@ function describedBy(id: string, hint?: string, error?: string) {
   return value || undefined
 }
 
+function FormAlert({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-lg border border-alert/25 bg-alert/5 px-3.5 py-3 text-[13.5px] leading-[1.5] font-medium text-alert"
+    >
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <p>{children}</p>
+    </div>
+  )
+}
+
 function FieldFrame({
   id,
   label,
@@ -183,4 +195,4 @@ function PasswordField({
   )
 }
 
-export { PasswordField, TextField }
+export { FormAlert, PasswordField, TextField }

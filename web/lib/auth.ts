@@ -18,9 +18,11 @@ export const auth = betterAuth({
         input: false, // Prevents users from setting this via sign-up/update APIs
       },
     },
-
-    emailAndPassword: {
-      enabled: true,
-    },
+  },
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: false,
+    // Sign-up creates a session by default, so duplicate emails return a real
+    // error instead of the generic anti-enumeration response.
   },
 })

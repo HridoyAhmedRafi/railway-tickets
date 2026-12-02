@@ -4,8 +4,9 @@ import * as React from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
 
-import { PasswordField, TextField } from "@/components/auth/auth-field"
+import { FormAlert, PasswordField, TextField } from "@/components/auth/auth-field"
 import { AuthSuccess } from "@/components/auth/auth-success"
+import { signUp } from "@/lib/auth-client"
 
 type FieldName = "name" | "email" | "password" | "image"
 type Values = Record<FieldName, string>
@@ -68,18 +69,20 @@ function SignUpForm() {
   })
   const [errors, setErrors] = React.useState<Errors>({})
   const [phase, setPhase] = React.useState<Phase>("idle")
-  const timerRef = React.useRef<number | null>(null)
-
-  React.useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-    }
-  }, [])
+  const [serverError, setServerError] = React.useState<string | null>(null)
 
   const loading = phase === "loading"
 
+  function focusField(field: FieldName) {
+    // Wait for React to re-enable the inputs before moving focus.
+    window.requestAnimationFrame(() => {
+      document.getElementById(fieldIds[field])?.focus()
+    })
+  }
+
   function update(field: FieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
+    setServerError(null)
     setErrors((current) => {
       if (!current[field]) return current
       const next = { ...current }
@@ -88,10 +91,11 @@ function SignUpForm() {
     })
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
 
+    setServerError(null)
     const nextErrors = validate(values)
     setErrors(nextErrors)
 
@@ -102,19 +106,74 @@ function SignUpForm() {
     }
 
     setPhase("loading")
-    // UI-only: swap this timer for the Better Auth sign-up request.
-    timerRef.current = window.setTimeout(() => setPhase("success"), 900)
+
+    try {
+      const { error } = await signUp.email({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        image: values.image.trim() || undefined,
+      })
+
+      if (error) {
+        setPhase("idle")
+
+        if (
+          error.code === "USER_ALREADY_EXISTS" ||
+          error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
+        ) {
+          setErrors({ email: "An account with this email already exists." })
+          focusField("email")
+          return
+        }
+
+        if (error.code === "INVALID_EMAIL") {
+          setErrors({ email: "Enter a valid email address." })
+          focusField("email")
+          return
+        }
+
+        if (error.code === "PASSWORD_TOO_SHORT") {
+          setErrors({ password: "Use at least 8 characters." })
+          focusField("password")
+          return
+        }
+
+        if (error.code === "PASSWORD_TOO_LONG") {
+          setErrors({ password: "Use 128 characters or fewer." })
+          focusField("password")
+          return
+        }
+
+        if (error.status === 429) {
+          setServerError("Too many attempts. Wait a few minutes and try again.")
+          return
+        }
+
+        setServerError(
+          error.message || "We could not create your account. Try again."
+        )
+        return
+      }
+
+      setPhase("success")
+    } catch {
+      setPhase("idle")
+      setServerError(
+        "Could not reach the server. Check your connection and try again."
+      )
+    }
   }
 
   if (phase === "success") {
     return (
       <AuthSuccess
         title="Account created"
-        action={{ href: "/login", label: "Go to sign in" }}
+        action={{ href: "/", label: "Search trains" }}
       >
         Your passenger account for{" "}
         <span className="font-semibold text-ink">{values.email.trim()}</span> is
-        ready. Sign in to start booking.
+        ready. You are signed in and can start booking.
       </AuthSuccess>
     )
   }
@@ -128,7 +187,12 @@ function SignUpForm() {
         New passengers start here. It takes a minute.
       </p>
 
-      <form noValidate onSubmit={handleSubmit} className="mt-7">
+      <form
+        noValidate
+        method="post"
+        onSubmit={handleSubmit}
+        className="mt-7"
+      >
         <div className="flex flex-col gap-5">
           <TextField
             id={fieldIds.name}
@@ -189,6 +253,12 @@ function SignUpForm() {
             disabled={loading}
           />
         </div>
+
+        {serverError ? (
+          <div className="mt-5">
+            <FormAlert>{serverError}</FormAlert>
+          </div>
+        ) : null}
 
         <button
           type="submit"

@@ -4,8 +4,9 @@ import * as React from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
 
-import { PasswordField, TextField } from "@/components/auth/auth-field"
+import { FormAlert, PasswordField, TextField } from "@/components/auth/auth-field"
 import { AuthSuccess } from "@/components/auth/auth-success"
+import { signIn } from "@/lib/auth-client"
 
 type FieldName = "email" | "password"
 type Values = Record<FieldName, string>
@@ -40,18 +41,13 @@ function SignInForm() {
   })
   const [errors, setErrors] = React.useState<Errors>({})
   const [phase, setPhase] = React.useState<Phase>("idle")
-  const timerRef = React.useRef<number | null>(null)
-
-  React.useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-    }
-  }, [])
+  const [serverError, setServerError] = React.useState<string | null>(null)
 
   const loading = phase === "loading"
 
   function update(field: FieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
+    setServerError(null)
     setErrors((current) => {
       if (!current[field]) return current
       const next = { ...current }
@@ -60,10 +56,11 @@ function SignInForm() {
     })
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
 
+    setServerError(null)
     const nextErrors = validate(values)
     setErrors(nextErrors)
 
@@ -74,8 +71,46 @@ function SignInForm() {
     }
 
     setPhase("loading")
-    // UI-only: swap this timer for the Better Auth sign-in request.
-    timerRef.current = window.setTimeout(() => setPhase("success"), 900)
+
+    try {
+      const { error } = await signIn.email({
+        email: values.email.trim(),
+        password: values.password,
+      })
+
+      if (error) {
+        setPhase("idle")
+
+        if (error.status === 429) {
+          setServerError("Too many attempts. Wait a few minutes and try again.")
+          return
+        }
+
+        if (
+          error.code === "INVALID_EMAIL_OR_PASSWORD" ||
+          error.code === "INVALID_PASSWORD" ||
+          error.status === 401
+        ) {
+          setServerError("Incorrect email or password.")
+          return
+        }
+
+        if (error.code === "EMAIL_NOT_VERIFIED") {
+          setServerError("Verify your email before signing in.")
+          return
+        }
+
+        setServerError(error.message || "We could not sign you in. Try again.")
+        return
+      }
+
+      setPhase("success")
+    } catch {
+      setPhase("idle")
+      setServerError(
+        "Could not reach the server. Check your connection and try again."
+      )
+    }
   }
 
   if (phase === "success") {
@@ -99,7 +134,12 @@ function SignInForm() {
         Use the email and password you registered with.
       </p>
 
-      <form noValidate onSubmit={handleSubmit} className="mt-7">
+      <form
+        noValidate
+        method="post"
+        onSubmit={handleSubmit}
+        className="mt-7"
+      >
         <div className="flex flex-col gap-5">
           <TextField
             id={fieldIds.email}
@@ -129,6 +169,12 @@ function SignInForm() {
             disabled={loading}
           />
         </div>
+
+        {serverError ? (
+          <div className="mt-5">
+            <FormAlert>{serverError}</FormAlert>
+          </div>
+        ) : null}
 
         <button
           type="submit"
