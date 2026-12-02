@@ -109,13 +109,12 @@ function SignUpForm() {
   if (phase === "success") {
     return (
       <AuthSuccess
-        title="Check your email"
+        title="Account created"
         action={{ href: "/login", label: "Go to sign in" }}
       >
-        We sent a verification link to{" "}
-        <span className="font-semibold text-ink">{values.email.trim()}</span>.
-        Verify your address to activate your passenger account, then sign in to
-        start booking.
+        Your passenger account for{" "}
+        <span className="font-semibold text-ink">{values.email.trim()}</span> is
+        ready. Sign in to start booking.
       </AuthSuccess>
     )
   }
