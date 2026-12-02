@@ -4,7 +4,11 @@ import * as React from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
 
-import { FormAlert, PasswordField, TextField } from "@/components/auth/auth-field"
+import {
+  FormAlert,
+  PasswordField,
+  TextField,
+} from "@/components/auth/auth-field"
 import { AuthSuccess } from "@/components/auth/auth-success"
 import { signUp } from "@/lib/auth-client"
 
@@ -187,12 +191,7 @@ function SignUpForm() {
         New passengers start here. It takes a minute.
       </p>
 
-      <form
-        noValidate
-        method="post"
-        onSubmit={handleSubmit}
-        className="mt-7"
-      >
+      <form noValidate method="post" onSubmit={handleSubmit} className="mt-7">
         <div className="flex flex-col gap-5">
           <TextField
             id={fieldIds.name}
