@@ -114,10 +114,10 @@ function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-1.5 md:flex">
-          <Link href="/sign-in" className={secondaryActionClass}>
+          <Link href="/login" className={secondaryActionClass}>
             Sign in
           </Link>
-          <Link href="/sign-up" className={primaryActionClass}>
+          <Link href="/register" className={primaryActionClass}>
             Get started
           </Link>
         </div>
@@ -168,14 +168,14 @@ function SiteHeader() {
           ))}
           <div className="mt-3 grid gap-2">
             <Link
-              href="/sign-in"
+              href="/login"
               onClick={() => setOpen(false)}
               className={secondaryActionClass}
             >
               Sign in
             </Link>
             <Link
-              href="/sign-up"
+              href="/register"
               onClick={() => setOpen(false)}
               className={primaryActionClass}
             >
