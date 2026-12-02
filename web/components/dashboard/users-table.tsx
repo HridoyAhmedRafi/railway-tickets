@@ -158,10 +158,7 @@ function UsersTable({
 
                 <div className="flex items-center gap-2 sm:shrink-0">
                   <div>
-                    <label
-                      htmlFor={`role-${user.id}`}
-                      className="sr-only"
-                    >
+                    <label htmlFor={`role-${user.id}`} className="sr-only">
                       Role for {user.name}
                     </label>
                     <select

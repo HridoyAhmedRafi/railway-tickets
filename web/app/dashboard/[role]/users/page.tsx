@@ -3,7 +3,10 @@ import Link from "next/link"
 import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 
-import { UsersTable, type ConsoleUserRow } from "@/components/dashboard/users-table"
+import {
+  UsersTable,
+  type ConsoleUserRow,
+} from "@/components/dashboard/users-table"
 import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { roleFromSegment } from "@/lib/roles"

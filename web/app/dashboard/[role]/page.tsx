@@ -1,13 +1,7 @@
 import Link from "next/link"
 import { headers } from "next/headers"
 import { notFound } from "next/navigation"
-import {
-  ArrowRight,
-  Search,
-  Ticket,
-  TrainFront,
-  UserCog,
-} from "lucide-react"
+import { ArrowRight, Search, Ticket, TrainFront, UserCog } from "lucide-react"
 
 import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
@@ -326,7 +320,10 @@ async function PassengerOverview({
   try {
     bookings = await countMyBookings(userId)
   } catch (error) {
-    loadError = errorMessage(error, "Your bookings could not be loaded right now.")
+    loadError = errorMessage(
+      error,
+      "Your bookings could not be loaded right now."
+    )
   }
 
   return (
