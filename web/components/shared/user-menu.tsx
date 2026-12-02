@@ -7,18 +7,20 @@ import { ChevronDown, LayoutDashboard, Loader2, LogOut } from "lucide-react"
 
 import { UserAvatar } from "@/components/shared/user-avatar"
 import { useSignOut } from "@/hooks/use-sign-out"
+import { dashboardPath, type Role } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 type UserMenuProps = {
   name: string
   email: string
+  role: Role
   image?: string | null
 }
 
 const itemClass =
   "flex min-h-11 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-[14.5px] font-medium text-forest-900 outline-none select-none data-[highlighted]:bg-forest-900/6 data-[disabled]:opacity-60"
 
-function UserMenu({ name, email, image }: UserMenuProps) {
+function UserMenu({ name, email, role, image }: UserMenuProps) {
   const [open, setOpen] = React.useState(false)
   const { signOutUser, pending, failed } = useSignOut()
 
@@ -56,7 +58,7 @@ function UserMenu({ name, email, image }: UserMenuProps) {
             <Menu.Separator className="mx-1 my-1 h-px bg-forest-900/10" />
 
             <Menu.LinkItem
-              render={<Link href="/dashboard" />}
+              render={<Link href={dashboardPath(role)} />}
               closeOnClick
               className={itemClass}
             >

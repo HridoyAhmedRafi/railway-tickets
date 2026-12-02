@@ -4,7 +4,11 @@ import * as React from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
 
-import { FormAlert, PasswordField, TextField } from "@/components/auth/auth-field"
+import {
+  FormAlert,
+  PasswordField,
+  TextField,
+} from "@/components/auth/auth-field"
 import { AuthSuccess } from "@/components/auth/auth-success"
 import { signIn } from "@/lib/auth-client"
 
@@ -27,7 +31,8 @@ function validate(values: Values): Errors {
   const email = values.email.trim()
 
   if (!email) errors.email = "Enter your email address."
-  else if (!emailPattern.test(email)) errors.email = "Enter a valid email address."
+  else if (!emailPattern.test(email))
+    errors.email = "Enter a valid email address."
 
   if (!values.password) errors.password = "Enter your password."
 
@@ -127,19 +132,14 @@ function SignInForm() {
 
   return (
     <div>
-      <h1 className="font-heading text-[clamp(1.6rem,4vw,2rem)] leading-[1.1] font-semibold tracking-[-0.025em] text-forest-950">
+      <h1 className="font-heading text-[clamp(1.6rem,4vw,2rem)] leading-[1.1] font-semibold tracking-tight text-forest-950">
         Sign in
       </h1>
       <p className="mt-2 max-w-[46ch] text-[14.5px] leading-[1.65] text-ink-muted">
         Use the email and password you registered with.
       </p>
 
-      <form
-        noValidate
-        method="post"
-        onSubmit={handleSubmit}
-        className="mt-7"
-      >
+      <form noValidate method="post" onSubmit={handleSubmit} className="mt-7">
         <div className="flex flex-col gap-5">
           <TextField
             id={fieldIds.email}

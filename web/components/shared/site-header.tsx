@@ -16,6 +16,7 @@ import { UserAvatar } from "@/components/shared/user-avatar"
 import { UserMenu } from "@/components/shared/user-menu"
 import { useSignOut } from "@/hooks/use-sign-out"
 import { useSession } from "@/lib/auth-client"
+import { dashboardPath, toRole } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 const navItems = [
@@ -52,6 +53,7 @@ function SiteHeader() {
   const panelRef = React.useRef<HTMLDivElement>(null)
   const panelId = "site-menu"
   const user = session?.user
+  const dashboardHref = user ? dashboardPath(toRole(user.role)) : "/dashboard"
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href)
@@ -146,6 +148,7 @@ function SiteHeader() {
             <UserMenu
               name={user.name}
               email={user.email}
+              role={toRole(user.role)}
               image={user.image}
             />
           ) : (
@@ -220,7 +223,7 @@ function SiteHeader() {
               </div>
 
               <Link
-                href="/dashboard"
+                href={dashboardHref}
                 onClick={() => setOpen(false)}
                 className={mobileAccountLinkClass}
               >

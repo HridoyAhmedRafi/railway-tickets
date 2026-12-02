@@ -184,7 +184,7 @@ function SignUpForm() {
 
   return (
     <div>
-      <h1 className="font-heading text-[clamp(1.6rem,4vw,2rem)] leading-[1.1] font-semibold tracking-[-0.025em] text-forest-950">
+      <h1 className="font-heading text-[clamp(1.6rem,4vw,2rem)] leading-[1.1] font-semibold tracking-tight text-forest-950">
         Create your account
       </h1>
       <p className="mt-2 max-w-[46ch] text-[14.5px] leading-[1.65] text-ink-muted">

@@ -40,7 +40,7 @@ function AuthShell({
       >
         {/* The whole card is a ticket: saffron platform edge, forest stub,
             perforated seam, paper counter. */}
-        <div className="overflow-hidden rounded-[18px] border border-forest-900/10 border-t-[3px] border-t-saffron-500 bg-paper shadow-[0_28px_60px_-32px_rgba(7,33,26,0.55)]">
+        <div className="overflow-hidden rounded-[18px] border border-t-[3px] border-forest-900/10 border-t-saffron-500 bg-paper shadow-[0_28px_60px_-32px_rgba(7,33,26,0.55)]">
           <div className="grid lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1fr)]">
             <aside className="relative overflow-hidden bg-forest-900 px-5 pt-6 pb-6 text-paper sm:px-8 sm:pt-8 sm:pb-9 lg:flex lg:flex-col lg:px-9 lg:py-10">
               <div
@@ -69,7 +69,7 @@ function AuthShell({
                 {trustPoints.map(({ icon: Icon, text }) => (
                   <li
                     key={text}
-                    className="flex items-start gap-2.5 text-[13px] leading-[1.5] text-paper/65"
+                    className="flex items-start gap-2.5 text-[13px] leading-normal text-paper/65"
                   >
                     <Icon
                       className="mt-0.5 size-4 shrink-0 text-paper/45"

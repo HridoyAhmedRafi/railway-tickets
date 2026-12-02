@@ -39,7 +39,7 @@ function FormAlert({ children }: { children: React.ReactNode }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-lg border border-alert/25 bg-alert/5 px-3.5 py-3 text-[13.5px] leading-[1.5] font-medium text-alert"
+      className="flex items-start gap-2.5 rounded-lg border border-alert/25 bg-alert/5 px-3.5 py-3 text-[13.5px] leading-normal font-medium text-alert"
     >
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <p>{children}</p>
@@ -70,7 +70,9 @@ function FieldFrame({
       >
         {label}
         {optional ? (
-          <span className="text-[12px] font-normal text-ink-muted">Optional</span>
+          <span className="text-[12px] font-normal text-ink-muted">
+            Optional
+          </span>
         ) : null}
       </label>
       <div className="mt-1.5">{children}</div>
@@ -182,7 +184,7 @@ function PasswordField({
           disabled={disabled}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-ink-muted transition-colors hover:text-forest-800 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-inset focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-ink-muted transition-colors hover:text-forest-800 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:outline-none focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
         >
           {visible ? (
             <EyeOff className="size-4.5" aria-hidden="true" />
