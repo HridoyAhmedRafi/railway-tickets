@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { headers } from "next/headers"
 import { notFound } from "next/navigation"
-import { ObjectId } from "mongodb"
 import {
   ArrowRight,
   Search,
@@ -11,14 +10,16 @@ import {
 } from "lucide-react"
 
 import { auth } from "@/lib/auth"
-import { getDb } from "@/lib/mongodb"
+import { ApiError } from "@/lib/api-client"
+import { countMyBookings } from "@/lib/bookings-api"
 import {
   dashboardPath,
   roleFromSegment,
   roleLabel,
-  toRole,
   type Role,
 } from "@/lib/roles"
+import { listTrainsByOperator } from "@/lib/trains-api"
+import { listUsers } from "@/lib/users-api"
 
 const cardClass = "rounded-xl border border-forest-900/12 bg-paper p-5"
 const statValueClass =
@@ -36,12 +37,19 @@ const descriptions: Record<Role, string> = {
   passenger: "Your bookings and travel shortcuts.",
 }
 
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback
+}
+
 async function AdminOverview({ base }: { base: string }) {
-  const db = await getDb()
-  const docs = await db
-    .collection("user")
-    .find({}, { projection: { role: 1 } })
-    .toArray()
+  let users: Awaited<ReturnType<typeof listUsers>> = []
+  let loadError: string | null = null
+
+  try {
+    users = await listUsers()
+  } catch (error) {
+    loadError = errorMessage(error, "Account counts are unavailable right now.")
+  }
 
   const counts: Record<Role, number> = {
     passenger: 0,
@@ -49,8 +57,8 @@ async function AdminOverview({ base }: { base: string }) {
     admin: 0,
   }
 
-  for (const doc of docs) {
-    counts[toRole(doc.role)] += 1
+  for (const user of users) {
+    counts[user.role] += 1
   }
 
   const cards: { role: Role; label: string; hint: string }[] = [
@@ -81,20 +89,32 @@ async function AdminOverview({ base }: { base: string }) {
           >
             Accounts
           </h2>
-          <p className="text-[13px] text-ink-muted">
-            {docs.length} {docs.length === 1 ? "account" : "accounts"} in total
-          </p>
+          {loadError ? null : (
+            <p className="text-[13px] text-ink-muted">
+              {users.length} {users.length === 1 ? "account" : "accounts"} in
+              total
+            </p>
+          )}
         </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {cards.map((card) => (
-            <div key={card.role} className={cardClass}>
-              <p className={statLabelClass}>{card.label}</p>
-              <p className={statValueClass}>{counts[card.role]}</p>
-              <p className={cardHintClass}>{card.hint}</p>
-            </div>
-          ))}
-        </div>
+        {loadError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+          >
+            <p className="text-[14px] text-red-800">{loadError}</p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {cards.map((card) => (
+              <div key={card.role} className={cardClass}>
+                <p className={statLabelClass}>{card.label}</p>
+                <p className={statValueClass}>{counts[card.role]}</p>
+                <p className={cardHintClass}>{card.hint}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="manage-heading" className="mt-8">
@@ -130,16 +150,6 @@ async function AdminOverview({ base }: { base: string }) {
   )
 }
 
-type OperatorTrain = {
-  name?: unknown
-  number?: unknown
-  origin?: unknown
-  destination?: unknown
-  departureTime?: unknown
-  capacity?: unknown
-  confirmedCount?: unknown
-}
-
 async function OperatorOverview({
   base,
   userId,
@@ -147,7 +157,7 @@ async function OperatorOverview({
   base: string
   userId: string | null
 }) {
-  if (!userId || !ObjectId.isValid(userId)) {
+  if (!userId) {
     return (
       <section className="mt-8 rounded-xl border border-forest-900/15 bg-paper px-5 py-5">
         <p className="text-[14px] text-ink">
@@ -163,33 +173,18 @@ async function OperatorOverview({
     )
   }
 
-  const db = await getDb()
-  const trains = (await db
-    .collection("trains")
-    .find(
-      { operatorUserId: new ObjectId(userId) },
-      {
-        projection: {
-          name: 1,
-          number: 1,
-          origin: 1,
-          destination: 1,
-          departureTime: 1,
-          capacity: 1,
-          confirmedCount: 1,
-        },
-      }
-    )
-    .sort({ departureTime: 1 })
-    .limit(50)
-    .toArray()) as OperatorTrain[]
+  let trains: Awaited<ReturnType<typeof listTrainsByOperator>> = []
+  let loadError: string | null = null
 
-  const seats = trains.reduce(
-    (total, train) => total + (Number(train.capacity) || 0),
-    0
-  )
+  try {
+    trains = await listTrainsByOperator(userId)
+  } catch (error) {
+    loadError = errorMessage(error, "Your fleet could not be loaded right now.")
+  }
+
+  const seats = trains.reduce((total, train) => total + train.capacity, 0)
   const booked = trains.reduce(
-    (total, train) => total + (Number(train.confirmedCount) || 0),
+    (total, train) => total + train.confirmedCount,
     0
   )
 
@@ -211,29 +206,38 @@ async function OperatorOverview({
           </Link>
         </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div className={cardClass}>
-            <p className={statLabelClass}>Assigned trains</p>
-            <p className={statValueClass}>{trains.length}</p>
-            <p className={cardHintClass}>
-              Only trains owned by your operator account.
-            </p>
+        {loadError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+          >
+            <p className="text-[14px] text-red-800">{loadError}</p>
           </div>
-          <div className={cardClass}>
-            <p className={statLabelClass}>Seats offered</p>
-            <p className={statValueClass}>{seats}</p>
-            <p className={cardHintClass}>
-              Total capacity across your trains.
-            </p>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div className={cardClass}>
+              <p className={statLabelClass}>Assigned trains</p>
+              <p className={statValueClass}>{trains.length}</p>
+              <p className={cardHintClass}>
+                Only trains owned by your operator account.
+              </p>
+            </div>
+            <div className={cardClass}>
+              <p className={statLabelClass}>Seats offered</p>
+              <p className={statValueClass}>{seats}</p>
+              <p className={cardHintClass}>
+                Total capacity across your trains.
+              </p>
+            </div>
+            <div className={cardClass}>
+              <p className={statLabelClass}>Confirmed seats</p>
+              <p className={statValueClass}>{booked}</p>
+              <p className={cardHintClass}>
+                Current confirmed bookings on your trains.
+              </p>
+            </div>
           </div>
-          <div className={cardClass}>
-            <p className={statLabelClass}>Confirmed seats</p>
-            <p className={statValueClass}>{booked}</p>
-            <p className={cardHintClass}>
-              Current confirmed bookings on your trains.
-            </p>
-          </div>
-        </div>
+        )}
       </section>
 
       <section aria-labelledby="train-list-heading" className="mt-8">
@@ -244,7 +248,7 @@ async function OperatorOverview({
           Assigned trains
         </h2>
 
-        {trains.length === 0 ? (
+        {loadError ? null : trains.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-10 text-center">
             <TrainFront
               className="mx-auto size-6 text-forest-700"
@@ -262,33 +266,26 @@ async function OperatorOverview({
           <ul className="mt-4 divide-y divide-forest-900/10 rounded-xl border border-forest-900/12 bg-paper">
             {trains.map((train, index) => (
               <li
-                key={`${String(train.number ?? train.name ?? "train")}-${index}`}
+                key={train.id || `${train.number}-${index}`}
                 className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold text-forest-900">
-                    {typeof train.name === "string" ? train.name : "Unnamed train"}{" "}
+                    {train.name}{" "}
                     <span className="font-medium text-ink-muted">
-                      {typeof train.number === "string" ? train.number : ""}
+                      {train.number}
                     </span>
                   </p>
                   <p className="text-[13px] text-ink-muted">
-                    {typeof train.origin === "string" ? train.origin : "—"} to{" "}
-                    {typeof train.destination === "string"
-                      ? train.destination
-                      : "—"}
+                    {train.origin} to {train.destination}
                   </p>
                 </div>
                 <div className="text-[13px] text-ink-muted sm:text-right">
                   <p className="font-semibold text-forest-900">
-                    {typeof train.departureTime === "string"
-                      ? train.departureTime
-                      : "—"}{" "}
-                    departure
+                    {train.departureTime} departure
                   </p>
                   <p>
-                    {Number(train.confirmedCount) || 0} of{" "}
-                    {Number(train.capacity) || 0} seats booked
+                    {train.confirmedCount} of {train.capacity} seats booked
                   </p>
                 </div>
               </li>
@@ -307,7 +304,7 @@ async function PassengerOverview({
   base: string
   userId: string | null
 }) {
-  if (!userId || !ObjectId.isValid(userId)) {
+  if (!userId) {
     return (
       <section className="mt-8 rounded-xl border border-forest-900/15 bg-paper px-5 py-5">
         <p className="text-[14px] text-ink">
@@ -323,10 +320,14 @@ async function PassengerOverview({
     )
   }
 
-  const db = await getDb()
-  const bookings = await db
-    .collection("bookings")
-    .countDocuments({ userId: new ObjectId(userId) })
+  let bookings: number | null = null
+  let loadError: string | null = null
+
+  try {
+    bookings = await countMyBookings(userId)
+  } catch (error) {
+    loadError = errorMessage(error, "Your bookings could not be loaded right now.")
+  }
 
   return (
     <>
@@ -338,40 +339,49 @@ async function PassengerOverview({
           Your travel
         </h2>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className={cardClass}>
-            <span className="grid size-9 place-items-center rounded-lg bg-forest-800 text-paper">
-              <Ticket className="size-4.5" aria-hidden="true" />
-            </span>
-            <p className={`${statLabelClass} mt-3`}>My bookings</p>
-            <p className={statValueClass}>{bookings}</p>
-            <p className={cardHintClass}>
-              Every booking made with this account.
-            </p>
-            <Link
-              href={`${base}/bookings`}
-              className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-forest-800 underline decoration-saffron-500 underline-offset-2 hover:text-forest-900 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
-            >
-              Open my bookings
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
+        {loadError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+          >
+            <p className="text-[14px] text-red-800">{loadError}</p>
           </div>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className={cardClass}>
+              <span className="grid size-9 place-items-center rounded-lg bg-forest-800 text-paper">
+                <Ticket className="size-4.5" aria-hidden="true" />
+              </span>
+              <p className={`${statLabelClass} mt-3`}>My bookings</p>
+              <p className={statValueClass}>{bookings ?? "—"}</p>
+              <p className={cardHintClass}>
+                Every booking made with this account.
+              </p>
+              <Link
+                href={`${base}/bookings`}
+                className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-forest-800 underline decoration-saffron-500 underline-offset-2 hover:text-forest-900 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
+              >
+                Open my bookings
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
 
-          <div className={cardClass}>
-            <span className="grid size-9 place-items-center rounded-lg bg-forest-800 text-paper">
-              <Search className="size-4.5" aria-hidden="true" />
-            </span>
-            <p className={`${statLabelClass} mt-3`}>Find a train</p>
-            <p className="mt-2 text-[14px] leading-[1.55] text-ink-muted">
-              Search routes, compare departures, and start a booking from the
-              passenger site.
-            </p>
-            <Link href="/" className={`${primaryLinkClass} mt-4`}>
-              Search trains
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
+            <div className={cardClass}>
+              <span className="grid size-9 place-items-center rounded-lg bg-forest-800 text-paper">
+                <Search className="size-4.5" aria-hidden="true" />
+              </span>
+              <p className={`${statLabelClass} mt-3`}>Find a train</p>
+              <p className="mt-2 text-[14px] leading-[1.55] text-ink-muted">
+                Search routes, compare departures, and start a booking from the
+                passenger site.
+              </p>
+              <Link href="/" className={`${primaryLinkClass} mt-4`}>
+                Search trains
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
       </section>
     </>
   )

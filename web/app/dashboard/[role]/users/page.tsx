@@ -5,8 +5,9 @@ import { notFound } from "next/navigation"
 
 import { UsersTable, type ConsoleUserRow } from "@/components/dashboard/users-table"
 import { auth } from "@/lib/auth"
-import { getDb } from "@/lib/mongodb"
-import { roleFromSegment, toRole } from "@/lib/roles"
+import { ApiError } from "@/lib/api-client"
+import { roleFromSegment } from "@/lib/roles"
+import { listUsers } from "@/lib/users-api"
 
 export const metadata: Metadata = {
   title: { absolute: "Users · RTBS Operations" },
@@ -23,30 +24,19 @@ export default async function UsersPage({
   if (role !== "admin") notFound()
 
   const requestHeaders = await headers()
-  const [session, db] = await Promise.all([
-    auth.api.getSession({ headers: requestHeaders }),
-    getDb(),
-  ])
+  const session = await auth.api.getSession({ headers: requestHeaders })
 
-  const docs = await db
-    .collection("user")
-    .find(
-      {},
-      { projection: { name: 1, email: 1, role: 1, createdAt: 1 } }
-    )
-    .sort({ createdAt: -1 })
-    .limit(500)
-    .toArray()
+  let users: ConsoleUserRow[] = []
+  let loadError: string | null = null
 
-  const users: ConsoleUserRow[] = docs.map((doc) => ({
-    id: doc._id.toString(),
-    name:
-      typeof doc.name === "string" && doc.name.trim()
-        ? doc.name
-        : "Unnamed account",
-    email: typeof doc.email === "string" ? doc.email : "No email on file",
-    role: toRole(doc.role),
-  }))
+  try {
+    users = await listUsers()
+  } catch (error) {
+    loadError =
+      error instanceof ApiError
+        ? error.message
+        : "The user list could not be loaded right now."
+  }
 
   return (
     <div>
@@ -78,11 +68,20 @@ export default async function UsersPage({
         </div>
       )}
 
-      <UsersTable
-        users={users}
-        currentUserId={session?.user.id ?? null}
-        canEdit={Boolean(session)}
-      />
+      {loadError ? (
+        <div
+          role="alert"
+          className="mt-6 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+        >
+          <p className="text-[14px] text-red-800">{loadError}</p>
+        </div>
+      ) : (
+        <UsersTable
+          users={users}
+          currentUserId={session?.user.id ?? null}
+          canEdit={Boolean(session)}
+        />
+      )}
     </div>
   )
 }

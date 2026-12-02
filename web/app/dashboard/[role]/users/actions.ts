@@ -2,19 +2,18 @@
 
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
-import { ObjectId } from "mongodb"
 
 import { auth } from "@/lib/auth"
-import { getDb } from "@/lib/mongodb"
+import { ApiError } from "@/lib/api-client"
 import { isRole, roleLabel } from "@/lib/roles"
+import { updateUserRole as changeUserRole } from "@/lib/users-api"
 
 type UpdateRoleResult = { ok: true; message: string } | { ok: false; message: string }
 
 /**
- * Changes a user's role. Mirrors the documented `PATCH /admin/users/{id}/role`
- * behaviour: the role must be one of the three approved values, the last
- * active admin cannot be demoted, and any role change revokes the target's
- * sessions.
+ * Changes a user's role through the API's documented
+ * `PATCH /admin/users/{id}/role` endpoint. The API owns the last-admin guard
+ * and the session revocation; this action only reports the outcome.
  *
  * Role-based access to this action is intentionally not enforced yet.
  */
@@ -30,59 +29,45 @@ async function updateUserRole(input: {
 
   const { userId, role } = input
 
-  if (!ObjectId.isValid(userId)) {
-    return { ok: false, message: "That account could not be found." }
-  }
-
   if (!isRole(role)) {
     return { ok: false, message: "Choose one of the three approved roles." }
   }
 
-  const db = await getDb()
-  const targetId = new ObjectId(userId)
-  const target = await db
-    .collection("user")
-    .findOne({ _id: targetId }, { projection: { name: 1, role: 1 } })
+  try {
+    const result = await changeUserRole(userId, role)
 
-  if (!target) {
-    return { ok: false, message: "That account no longer exists." }
-  }
+    revalidatePath("/dashboard/[role]/users", "page")
 
-  const currentRole = isRole(target.role) ? target.role : "passenger"
-
-  if (currentRole === role) {
-    return { ok: true, message: "That role is already set." }
-  }
-
-  if (currentRole === "admin" && role !== "admin") {
-    const admins = await db
-      .collection("user")
-      .countDocuments({ role: "admin" })
-
-    if (admins <= 1) {
-      return {
-        ok: false,
-        message:
-          "The last admin cannot be demoted. Promote another admin first.",
-      }
+    if (!result.changed) {
+      return { ok: true, message: "That role is already set." }
     }
+
+    const revoked =
+      result.sessionsRevoked === 1
+        ? "1 active session was"
+        : `${result.sessionsRevoked} active sessions were`
+
+    return {
+      ok: true,
+      message: `Role updated. ${result.name} is now ${roleLabel(
+        result.role
+      ).toLowerCase()}, and ${revoked} revoked.`,
+    }
+  } catch (error) {
+    return { ok: false, message: messageFor(error) }
+  }
+}
+
+function messageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "API_UNAVAILABLE") {
+      return "The API is not reachable. Start the API server and try again."
+    }
+
+    return error.message
   }
 
-  await db
-    .collection("user")
-    .updateOne({ _id: targetId }, { $set: { role, updatedAt: new Date() } })
-
-  // BR-ROLE-09 and the demotion rule: role changes revoke active sessions.
-  await db.collection("session").deleteMany({ userId: targetId })
-
-  revalidatePath("/dashboard/[role]/users", "page")
-
-  return {
-    ok: true,
-    message: `Role updated. ${
-      typeof target.name === "string" ? target.name : "The account"
-    } is now ${roleLabel(role).toLowerCase()}, and their sessions were revoked.`,
-  }
+  return "The role could not be updated. Try again."
 }
 
 export { updateUserRole }
