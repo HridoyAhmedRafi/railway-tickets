@@ -34,10 +34,12 @@ function validate(values: Values): Errors {
   else if (name.length > 80) errors.name = "Use 80 characters or fewer."
 
   if (!email) errors.email = "Enter your email address."
-  else if (!emailPattern.test(email)) errors.email = "Enter a valid email address."
+  else if (!emailPattern.test(email))
+    errors.email = "Enter a valid email address."
 
   if (!values.password) errors.password = "Create a password."
-  else if (values.password.length < 8) errors.password = "Use at least 8 characters."
+  else if (values.password.length < 8)
+    errors.password = "Use at least 8 characters."
   else if (values.password.length > 128)
     errors.password = "Use 128 characters or fewer."
 
