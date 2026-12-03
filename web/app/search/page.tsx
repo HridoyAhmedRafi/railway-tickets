@@ -17,6 +17,12 @@ import {
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 import { stationByCode } from "@/lib/stations"
+import {
+  formatJourneyDate,
+  parseJourneyDate,
+  parsePassengers,
+  passengersLabel,
+} from "@/lib/trip"
 import { listTrains } from "@/lib/trains-api"
 
 export const metadata: Metadata = {
@@ -31,40 +37,6 @@ type SearchPageProps = {
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value
-}
-
-function parseJourneyDate(value: string | undefined): string | null {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-
-  const [year, month, day] = value.split("-").map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null
-  }
-
-  return value
-}
-
-function formatJourneyDate(value: string): string {
-  const [year, month, day] = value.split("-").map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date)
-}
-
-function passengersLabel(count: number): string {
-  return `${count} ${count === 1 ? "passenger" : "passengers"}`
 }
 
 const primaryActionClass =
@@ -112,15 +84,17 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const route = from && to && from.code !== to.code ? { from, to } : null
   const date = parseJourneyDate(first(params.date))
 
-  const requestedPassengers = Number(first(params.passengers) ?? 1)
-  const passengers =
-    Number.isInteger(requestedPassengers) &&
-    requestedPassengers >= 1 &&
-    requestedPassengers <= 4
-      ? requestedPassengers
-      : 1
+  const passengers = parsePassengers(first(params.passengers))
 
   const dateLabel = date ? formatJourneyDate(date) : "Choose a date"
+
+  const searchQuery = new URLSearchParams({
+    from: route?.from.code ?? "",
+    to: route?.to.code ?? "",
+    passengers: String(passengers),
+  })
+  if (date) searchQuery.set("date", date)
+  const bookingQuery = searchQuery.toString()
 
   let matchingTrains: TrainResult[] = []
   let schedulesUnavailable = false
@@ -148,13 +122,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   }
 
   const resultCount = matchingTrains.length
-  const retryQuery = new URLSearchParams({
-    from: route?.from.code ?? "",
-    to: route?.to.code ?? "",
-    passengers: String(passengers),
-  })
-  if (date) retryQuery.set("date", date)
-  const retryHref = `/search?${retryQuery.toString()}`
+  const retryHref = `/search?${bookingQuery}`
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -301,7 +269,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             <ul className="mt-5 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
               {matchingTrains.map((train) => (
                 <li key={train.id} className="flex min-w-0">
-                  <TrainResultCard train={train} passengers={passengers} />
+                  <TrainResultCard
+                    train={train}
+                    passengers={passengers}
+                    bookingHref={`/booking/${encodeURIComponent(train.id)}?${bookingQuery}`}
+                  />
                 </li>
               ))}
             </ul>

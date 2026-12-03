@@ -124,6 +124,12 @@ function listCreatedTrains(operatorUserId: string): Promise<Train[]> {
   return listTrains({ createdByUserId: operatorUserId })
 }
 
+function getTrain(trainId: string): Promise<Train> {
+  return apiRequest<ApiTrain>(
+    `/trains/${encodeURIComponent(trainId)}`
+  ).then(toTrain)
+}
+
 function createTrain(input: TrainInput, actor: TrainActor): Promise<Train> {
   return apiRequest<ApiTrain>("/trains", {
     method: "POST",
@@ -152,6 +158,7 @@ function deleteTrain(trainId: string, actor: TrainActor): Promise<{ id: string }
 export {
   createTrain,
   deleteTrain,
+  getTrain,
   listTrains,
   listCreatedTrains,
   updateTrain,

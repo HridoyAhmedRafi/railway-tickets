@@ -1,6 +1,7 @@
-"use client"
-
+import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+
+import { bdt, durationLabel } from "@/lib/trip"
 
 /** Only the fields the results card needs, so nothing private reaches the client. */
 type TrainResult = {
@@ -14,47 +15,15 @@ type TrainResult = {
   fareMinor: number
 }
 
-function bdt(amountMinor: number): string {
-  return `${(amountMinor / 100).toLocaleString("en-US", {
-    maximumFractionDigits: 2,
-  })} BDT`
-}
-
-function minutesOf(value: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim())
-  if (!match) return null
-
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
-  if (hours > 23 || minutes > 59) return null
-
-  return hours * 60 + minutes
-}
-
-function durationLabel(departure: string, arrival: string): string | null {
-  const start = minutesOf(departure)
-  const end = minutesOf(arrival)
-  if (start === null || end === null) return null
-
-  const total = (end - start + 24 * 60) % (24 * 60)
-  const hours = Math.floor(total / 60)
-  const minutes = total % 60
-
-  if (hours && minutes) return `${hours}h ${minutes}m`
-  if (hours) return `${hours}h`
-  return `${minutes}m`
-}
-
 function TrainResultCard({
   train,
   passengers,
+  bookingHref,
 }: {
   train: TrainResult
   passengers: number
+  bookingHref: string
 }) {
-  // Selection and seat choice are not connected yet.
-  function handleSelectTrain() {}
-
   const duration = durationLabel(train.departureTime, train.arrivalTime)
   const passengerLabel = `for ${passengers} ${
     passengers === 1 ? "passenger" : "passengers"
@@ -120,14 +89,13 @@ function TrainResultCard({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSelectTrain}
-          aria-label={`Select ${train.name} (${train.trainNumber})`}
+        <Link
+          href={bookingHref}
+          aria-label={`Select ${train.name} (${train.trainNumber}) and continue to booking`}
           className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-forest-800 px-4 text-[13.5px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
         >
           Select train
-        </button>
+        </Link>
       </div>
     </article>
   )
