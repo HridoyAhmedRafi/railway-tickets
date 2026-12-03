@@ -201,8 +201,33 @@ const objectIdFrom = (value: string, label: string): ObjectId => {
   return new ObjectId(value);
 };
 
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Route queries match whole station names, ignoring case and outer spaces. */
+const stationQuery = (value: string, label: string): RegExp => {
+  const text = value.trim().replace(/\s+/g, " ");
+
+  if (!text) {
+    throw ApiError.validation(`${label} cannot be empty.`);
+  }
+
+  if (text.length > 80) {
+    throw ApiError.validation(`${label} must be 80 characters or fewer.`);
+  }
+
+  return new RegExp(`^${escapeRegExp(text)}$`, "i");
+};
+
+type TrainListFilter = {
+  operatorUserId?: string;
+  createdByUserId?: string;
+  origin?: string;
+  destination?: string;
+};
+
 const loadAllTrains = async (
-  filter: { operatorUserId?: string; createdByUserId?: string } = {}
+  filter: TrainListFilter = {}
 ): Promise<TrainSummary[]> => {
   const query: Filter<ITrain> = {};
 
@@ -218,6 +243,14 @@ const loadAllTrains = async (
       filter.createdByUserId,
       "createdByUserId"
     );
+  }
+
+  if (filter.origin) {
+    query.origin = stationQuery(filter.origin, "origin");
+  }
+
+  if (filter.destination) {
+    query.destination = stationQuery(filter.destination, "destination");
   }
 
   const docs = await trainCollection

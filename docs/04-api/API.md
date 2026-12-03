@@ -597,7 +597,7 @@ Create body:
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| `GET` | `/trains` | Admin, Operator | List; an Operator sees trains they created (`?createdByUserId=`) |
+| `GET` | `/trains` | Admin, Operator; public read for trip search | List; filter by route with `?origin=&destination=`. An Operator sees trains they created (`?createdByUserId=`) |
 | `POST` | `/trains` | Admin, Operator | Create; the creator is recorded from the signed-in account |
 | `GET` | `/trains/{id}` | Admin, Operator (own) | Detail |
 | `PATCH` | `/trains/{id}` | Admin, Operator (own) | Update train profile |
@@ -620,6 +620,7 @@ Create/update body:
 ```
 
 - `number` mirrors `trainNumber`; `trainNumber` is normalized to uppercase and must be unique.
+- `GET /trains?origin=Dhaka&destination=Chattogram` returns only trains on that route. Matching is exact on the stored station name, case-insensitive, and results are sorted by `departureTime`. The passenger search page uses this route-filtered list until `GET /trips/search` (`/trips/search?from=DHK&to=CTG&date=…&passengers=…`) is implemented.
 - `createdByUserId` and `createdByEmail` are set server-side on create and returned in every response. Clients cannot set or change them.
 - An Operator may list, update, and delete only trains whose `createdByUserId` matches their account. Admin may manage all trains.
 - `operatorUserId` is set to the creating operator for operator-created trains and to `null` for admin-created trains until an admin assigns it.

@@ -1,11 +1,23 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowRight, CalendarDays, TrainFront, Users } from "lucide-react"
+import type { ReactNode } from "react"
+import {
+  ArrowRight,
+  CalendarDays,
+  RefreshCw,
+  TrainFront,
+  Users,
+} from "lucide-react"
 
 import { TripSearchForm } from "@/components/home/trip-search-form"
+import {
+  TrainResultCard,
+  type TrainResult,
+} from "@/components/search/train-result-card"
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 import { stationByCode } from "@/lib/stations"
+import { listTrains } from "@/lib/trains-api"
 
 export const metadata: Metadata = {
   title: { absolute: "Search trains · RTBS" },
@@ -55,6 +67,43 @@ function passengersLabel(count: number): string {
   return `${count} ${count === 1 ? "passenger" : "passengers"}`
 }
 
+const primaryActionClass =
+  "inline-flex h-11 items-center justify-center rounded-lg bg-forest-800 px-5 text-[14px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
+
+const secondaryActionClass =
+  "inline-flex h-11 items-center justify-center rounded-lg border border-forest-900/20 px-5 text-[14px] font-semibold text-forest-900 transition-colors hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
+
+function ResultsPanel({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  description: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="mt-5 rounded-2xl border border-forest-900/12 bg-paper px-6 py-14 text-center shadow-[0_18px_44px_-38px_rgba(7,33,26,0.5)]">
+      <span className="mx-auto grid size-12 place-items-center rounded-xl bg-forest-800 text-paper">
+        {icon}
+      </span>
+      <h3 className="mt-5 font-heading text-[20px] font-semibold text-forest-900">
+        {title}
+      </h3>
+      <p className="mx-auto mt-2 max-w-[52ch] text-[14px] leading-[1.65] text-ink-muted">
+        {description}
+      </p>
+      {children ? (
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
 
@@ -72,6 +121,40 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       : 1
 
   const dateLabel = date ? formatJourneyDate(date) : "Choose a date"
+
+  let matchingTrains: TrainResult[] = []
+  let schedulesUnavailable = false
+
+  if (route) {
+    try {
+      const trains = await listTrains({
+        origin: route.from.name,
+        destination: route.to.name,
+      })
+
+      matchingTrains = trains.map((train) => ({
+        id: train.id,
+        name: train.name,
+        trainNumber: train.trainNumber,
+        origin: train.origin,
+        destination: train.destination,
+        departureTime: train.departureTime,
+        arrivalTime: train.arrivalTime,
+        fareMinor: train.fareMinor,
+      }))
+    } catch {
+      schedulesUnavailable = true
+    }
+  }
+
+  const resultCount = matchingTrains.length
+  const retryQuery = new URLSearchParams({
+    from: route?.from.code ?? "",
+    to: route?.to.code ?? "",
+    passengers: String(passengers),
+  })
+  if (date) retryQuery.set("date", date)
+  const retryHref = `/search?${retryQuery.toString()}`
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -173,49 +256,56 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
               </p>
             </div>
             <span className="rounded-full bg-forest-800/8 px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-forest-800 uppercase">
-              Search ready
+              {route
+                ? schedulesUnavailable
+                  ? "Schedules unavailable"
+                  : `${resultCount} ${resultCount === 1 ? "train" : "trains"}`
+                : "No route selected"}
             </span>
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-2xl border border-forest-900/12 bg-paper shadow-[0_18px_44px_-38px_rgba(7,33,26,0.5)]">
-            <div className="flex items-center justify-between gap-4 border-b border-forest-900/10 bg-paper-dim/50 px-5 py-3">
-              <p className="text-[11.5px] font-semibold tracking-[0.1em] text-ink-muted uppercase">
-                Live schedules
-              </p>
-              <p className="text-[12.5px] text-ink-muted">
-                {route ? "Ready for results" : "No route selected"}
-              </p>
-            </div>
-
-            <div className="px-6 py-14 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-xl bg-forest-800 text-paper">
-                <TrainFront className="size-5" aria-hidden="true" />
-              </span>
-              <h3 className="mt-5 font-heading text-[20px] font-semibold text-forest-900">
-                {route ? "Train results are not live yet" : "Start with a route"}
-              </h3>
-              <p className="mx-auto mt-2 max-w-[52ch] text-[14px] leading-[1.65] text-ink-muted">
-                {route
-                  ? `The search for ${route.from.name} to ${route.to.name} is carried in this page address, so the route, journey date, and passengers survive a refresh or a shared link. Train schedules, fares, and seat availability will be listed in this space once live search is connected.`
-                  : "Pick an origin and destination above, choose the journey date and passenger count, then submit the form. This page will hold the search details until live train results are added."}
-              </p>
-
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href="#trip-search"
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-forest-800 px-5 text-[14px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
-                >
-                  Adjust search
-                </a>
-                <Link
-                  href="/"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-forest-900/20 px-5 text-[14px] font-semibold text-forest-900 transition-colors hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
-                >
-                  Back to home
-                </Link>
-              </div>
-            </div>
-          </div>
+          {!route ? (
+            <ResultsPanel
+              icon={<TrainFront className="size-5" aria-hidden="true" />}
+              title="Start with a route"
+              description="Pick an origin and destination above, choose the journey date and passenger count, then submit the form to see every train on that route."
+            >
+              <a href="#trip-search" className={primaryActionClass}>
+                Adjust search
+              </a>
+            </ResultsPanel>
+          ) : schedulesUnavailable ? (
+            <ResultsPanel
+              icon={<RefreshCw className="size-5" aria-hidden="true" />}
+              title="We couldn't load train schedules"
+              description="The train service is unavailable right now. Your search is saved in this page address, so you can try again without retyping it."
+            >
+              <Link href={retryHref} className={primaryActionClass}>
+                Try again
+              </Link>
+              <Link href="/" className={secondaryActionClass}>
+                Back to home
+              </Link>
+            </ResultsPanel>
+          ) : resultCount === 0 ? (
+            <ResultsPanel
+              icon={<TrainFront className="size-5" aria-hidden="true" />}
+              title="No trains found"
+              description={`We couldn't find a train from ${route.from.name} to ${route.to.name}. Try another route or journey date.`}
+            >
+              <a href="#trip-search" className={primaryActionClass}>
+                Adjust search
+              </a>
+            </ResultsPanel>
+          ) : (
+            <ul className="mt-5 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
+              {matchingTrains.map((train) => (
+                <li key={train.id} className="flex min-w-0">
+                  <TrainResultCard train={train} passengers={passengers} />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </main>
 

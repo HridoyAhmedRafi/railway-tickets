@@ -61,6 +61,8 @@ type TrainActor = {
 type TrainListFilter = {
   operatorUserId?: string
   createdByUserId?: string
+  origin?: string
+  destination?: string
 }
 
 function text(value: unknown, fallback: string): string {
@@ -108,6 +110,8 @@ async function listTrains(filter: TrainListFilter = {}): Promise<Train[]> {
   if (filter.createdByUserId) {
     params.set("createdByUserId", filter.createdByUserId)
   }
+  if (filter.origin) params.set("origin", filter.origin)
+  if (filter.destination) params.set("destination", filter.destination)
 
   const query = params.size ? `?${params.toString()}` : ""
   const trains = await apiRequest<ApiTrain[]>(`/trains${query}`)

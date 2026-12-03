@@ -81,10 +81,18 @@ const getAllTrains = async (req: Request, res: Response) => {
     typeof req.query.createdByUserId === "string"
       ? req.query.createdByUserId
       : undefined;
+  const origin =
+    typeof req.query.origin === "string" ? req.query.origin : undefined;
+  const destination =
+    typeof req.query.destination === "string"
+      ? req.query.destination
+      : undefined;
 
   const trains = await trainService.loadAllTrains({
     operatorUserId,
     createdByUserId,
+    origin,
+    destination,
   });
   res.send({ data: trains });
 };
