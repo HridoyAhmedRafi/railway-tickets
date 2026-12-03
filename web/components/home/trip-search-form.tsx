@@ -3,22 +3,8 @@
 import * as React from "react"
 import { ChevronDown, TriangleAlert } from "lucide-react"
 
+import { stations } from "@/lib/stations"
 import { cn } from "@/lib/utils"
-
-const stations = [
-  { code: "DHK", name: "Dhaka" },
-  { code: "CML", name: "Cumilla" },
-  { code: "CTG", name: "Chattogram" },
-  { code: "SYL", name: "Sylhet" },
-  { code: "CXB", name: "Cox's Bazar" },
-  { code: "KHL", name: "Khulna" },
-  { code: "RJSH", name: "Rajshahi" },
-  { code: "BGU", name: "Bogura" },
-  { code: "MYM", name: "Mymensingh" },
-  { code: "RNG", name: "Rangpur" },
-  { code: "JSR", name: "Jashore" },
-  { code: "JMP", name: "Jamalpur" },
-]
 
 const controlClass =
   "mt-0.5 h-11 w-full min-w-0 appearance-none rounded-md bg-transparent text-[15px] font-medium text-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper aria-invalid:ring-2 aria-invalid:ring-alert/60 aria-invalid:ring-offset-2 aria-invalid:ring-offset-paper motion-reduce:transition-none"
@@ -119,9 +105,19 @@ function JourneyConnector() {
   )
 }
 
-function TripSearchForm() {
-  const [from, setFrom] = React.useState("")
-  const [to, setTo] = React.useState("")
+function TripSearchForm({
+  initialFrom,
+  initialTo,
+  initialDate,
+  initialPassengers,
+}: {
+  initialFrom?: string
+  initialTo?: string
+  initialDate?: string
+  initialPassengers?: number
+} = {}) {
+  const [from, setFrom] = React.useState(initialFrom ?? "")
+  const [to, setTo] = React.useState(initialTo ?? "")
   const [error, setError] = React.useState<{
     message: string
     field: string
@@ -163,6 +159,11 @@ function TripSearchForm() {
     if (!dateRef.current?.value) {
       event.preventDefault()
       fail("Choose a journey date.", "journey-date")
+      return
+    }
+    if (dateRef.current.value < toLocalDate(new Date())) {
+      event.preventDefault()
+      fail("Choose today or a later date.", "journey-date")
       return
     }
     setError(null)
@@ -210,6 +211,7 @@ function TripSearchForm() {
             name="date"
             type="date"
             required
+            defaultValue={initialDate || undefined}
             aria-invalid={error?.field === "journey-date" || undefined}
             aria-describedby={
               error?.field === "journey-date" ? "search-error" : undefined
@@ -224,7 +226,7 @@ function TripSearchForm() {
             <select
               id="passengers"
               name="passengers"
-              defaultValue="1"
+              defaultValue={String(initialPassengers ?? 1)}
               className={cn(controlClass, "cursor-pointer pr-6 scheme-light")}
             >
               {[1, 2, 3, 4].map((count) => (
