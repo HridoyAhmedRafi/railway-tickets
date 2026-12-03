@@ -2,7 +2,14 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Pencil, TrainFront, Trash2 } from "lucide-react"
+import {
+  Eye,
+  Loader2,
+  Pencil,
+  Plus,
+  TrainFront,
+  Trash2,
+} from "lucide-react"
 
 import { TrainForm } from "@/components/dashboard/add-train-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -17,6 +24,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { deleteTrain } from "@/app/dashboard/[role]/trains/actions"
 import type { Role } from "@/lib/roles"
 import type { Train } from "@/lib/trains-api"
@@ -35,27 +49,82 @@ function bdt(amountMinor: number): string {
   })} BDT`
 }
 
+function formatDate(value: string | null): string {
+  if (!value) return "Not recorded"
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) return "Not recorded"
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Dhaka",
+  }).format(date)
+}
+
+function DetailRow({
+  label,
+  value,
+}: {
+  label: string
+  value: React.ReactNode
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="shrink-0 text-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+        {label}
+      </dt>
+      <dd className="min-w-0 text-right text-[14px] font-medium [overflow-wrap:anywhere] text-forest-900">
+        {value}
+      </dd>
+    </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg bg-paper-dim/70 px-3 py-2.5 ring-1 ring-forest-900/8">
+      <p className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+        {label}
+      </p>
+      <p className="mt-1 font-heading text-[20px] leading-none font-semibold text-forest-900 tabular-nums">
+        {value}
+      </p>
+    </div>
+  )
+}
+
 function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
   const router = useRouter()
+  const [formOpen, setFormOpen] = React.useState(false)
   const [editingTrain, setEditingTrain] = React.useState<Train | null>(null)
+  const [viewTrain, setViewTrain] = React.useState<Train | null>(null)
   const [notice, setNotice] = React.useState<Notice | null>(null)
   const [deleteTarget, setDeleteTarget] = React.useState<Train | null>(null)
   const [deleting, setDeleting] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
 
-  function handleEdit(train: Train) {
-    setEditingTrain(train)
+  function openAdd() {
+    setEditingTrain(null)
+    setFormOpen(true)
     setNotice(null)
-    window.requestAnimationFrame(() => {
-      document.getElementById("add-train-form")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      })
-    })
+  }
+
+  function openEdit(train: Train) {
+    setEditingTrain(train)
+    setFormOpen(true)
+    setNotice(null)
+  }
+
+  function closeForm() {
+    setFormOpen(false)
+    setEditingTrain(null)
   }
 
   function handleSaved(message: string) {
-    setEditingTrain(null)
+    closeForm()
     setNotice({ tone: "success", text: message })
   }
 
@@ -74,7 +143,6 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
       return
     }
 
-    if (editingTrain?.id === deleteTarget.id) setEditingTrain(null)
     setDeleteTarget(null)
     setNotice({ tone: "success", text: result.message })
     router.refresh()
@@ -82,37 +150,20 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
 
   const ownerLabel =
     role === "admin" ? "All trains on the platform" : "Trains you created"
+  const seats = trains.reduce((total, train) => total + train.capacity, 0)
+  const booked = trains.reduce(
+    (total, train) => total + train.confirmedCount,
+    0
+  )
+  const summary =
+    trains.length === 0
+      ? "No trains yet"
+      : `${trains.length} ${trains.length === 1 ? "train" : "trains"} · ${booked} of ${seats} seats booked`
 
   return (
     <>
-      {notice ? (
-        <Alert
-          role={notice.tone === "success" ? "status" : "alert"}
-          variant={notice.tone === "success" ? "default" : "destructive"}
-          className={
-            notice.tone === "success"
-              ? "mt-6 max-w-3xl border-forest-700/25 bg-forest-700/8 text-forest-900"
-              : "mt-6 max-w-3xl"
-          }
-        >
-          <AlertTitle>
-            {notice.tone === "success" ? "Saved" : "Something went wrong"}
-          </AlertTitle>
-          <AlertDescription className="text-ink-muted">
-            {notice.text}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <TrainForm
-        key={editingTrain?.id ?? "new"}
-        train={editingTrain}
-        onSaved={handleSaved}
-        onCancelEdit={() => setEditingTrain(null)}
-      />
-
-      <section aria-labelledby="train-list-heading" className="mt-10">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section aria-labelledby="train-list-heading" className="mt-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2
               id="train-list-heading"
@@ -121,10 +172,37 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
               {ownerLabel}
             </h2>
             <p className="mt-1 text-[13px] text-ink-muted">
-              {trains.length} {trains.length === 1 ? "train" : "trains"}
+              {loadError ? "Could not load trains" : summary}
             </p>
           </div>
+          <Button
+            type="button"
+            onClick={openAdd}
+            className="h-10 gap-2 bg-forest-800 px-4 text-[14px] font-semibold text-paper hover:bg-forest-700"
+          >
+            <Plus aria-hidden="true" />
+            Add train
+          </Button>
         </div>
+
+        {notice ? (
+          <Alert
+            role={notice.tone === "success" ? "status" : "alert"}
+            variant={notice.tone === "success" ? "default" : "destructive"}
+            className={
+              notice.tone === "success"
+                ? "mt-5 border-forest-700/25 bg-forest-700/8 text-forest-900"
+                : "mt-5"
+            }
+          >
+            <AlertTitle>
+              {notice.tone === "success" ? "Saved" : "Something went wrong"}
+            </AlertTitle>
+            <AlertDescription className="text-ink-muted">
+              {notice.text}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
         {loadError ? (
           <div
@@ -134,7 +212,7 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
             <p className="text-[14px] text-red-800">{loadError}</p>
           </div>
         ) : trains.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-10 text-center">
+          <div className="mt-5 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-10 text-center">
             <TrainFront
               className="mx-auto size-6 text-forest-700"
               aria-hidden="true"
@@ -145,11 +223,20 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
                 : "You have not added a train yet."}
             </p>
             <p className="mx-auto mt-1 max-w-md text-[13.5px] leading-[1.55] text-ink-muted">
-              Use the form above to add the first train.
+              Add the first train to start managing routes, fares, and seating.
             </p>
+            <Button
+              type="button"
+              onClick={openAdd}
+              variant="outline"
+              className="mt-4 h-10 gap-2 border-forest-900/20 px-4 text-[13.5px] font-semibold text-forest-900 hover:bg-forest-900/5"
+            >
+              <Plus aria-hidden="true" />
+              Add your first train
+            </Button>
           </div>
         ) : (
-          <ul className="mt-4 divide-y divide-forest-900/10 overflow-hidden rounded-xl border border-forest-900/12 bg-paper">
+          <ul className="mt-5 divide-y divide-forest-900/10 overflow-hidden rounded-xl border border-forest-900/12 bg-paper">
             {trains.map((train) => (
               <li
                 key={train.id || train.trainNumber}
@@ -180,12 +267,21 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
                   ) : null}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => handleEdit(train)}
-                    className="h-10 gap-2 border-forest-900/20 px-3 text-[13.5px] font-semibold text-forest-900 hover:bg-forest-900/5"
+                    onClick={() => setViewTrain(train)}
+                    className="h-9 gap-2 border-forest-900/20 px-3 text-[13px] font-semibold text-forest-900 hover:bg-forest-900/5"
+                  >
+                    <Eye aria-hidden="true" />
+                    View
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => openEdit(train)}
+                    className="h-9 gap-2 border-forest-900/20 px-3 text-[13px] font-semibold text-forest-900 hover:bg-forest-900/5"
                   >
                     <Pencil aria-hidden="true" />
                     Edit
@@ -197,7 +293,7 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
                       setDeleteError(null)
                       setDeleteTarget(train)
                     }}
-                    className="h-10 gap-2 border-red-700/25 px-3 text-[13.5px] font-semibold text-red-800 hover:bg-red-50"
+                    className="h-9 gap-2 border-red-700/25 px-3 text-[13px] font-semibold text-red-800 hover:bg-red-50"
                   >
                     <Trash2 aria-hidden="true" />
                     Delete
@@ -209,6 +305,91 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
         )}
       </section>
 
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          if (!open) closeForm()
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <TrainForm
+            key={editingTrain?.id ?? "new"}
+            train={editingTrain}
+            onSaved={handleSaved}
+            onCancel={closeForm}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(viewTrain)}
+        onOpenChange={(open) => {
+          if (!open) setViewTrain(null)
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Train details</DialogTitle>
+            <DialogDescription>
+              {viewTrain ? `${viewTrain.name} · ${viewTrain.number}` : null}
+            </DialogDescription>
+          </DialogHeader>
+
+          {viewTrain ? (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label="Seats" value={viewTrain.capacity} />
+                <Stat label="Booked" value={viewTrain.confirmedCount} />
+                <Stat
+                  label="Available"
+                  value={Math.max(
+                    viewTrain.capacity - viewTrain.confirmedCount,
+                    0
+                  )}
+                />
+              </div>
+
+              <dl className="min-w-0 divide-y divide-forest-900/10 rounded-xl border border-forest-900/12 px-4">
+                <DetailRow
+                  label="Train number"
+                  value={
+                    <span className="font-mono text-[13px]">
+                      {viewTrain.number}
+                    </span>
+                  }
+                />
+                <DetailRow
+                  label="Route"
+                  value={`${viewTrain.origin} to ${viewTrain.destination}`}
+                />
+                <DetailRow
+                  label="Departure"
+                  value={viewTrain.departureTime}
+                />
+                <DetailRow label="Arrival" value={viewTrain.arrivalTime} />
+                <DetailRow
+                  label="Fare"
+                  value={`${bdt(viewTrain.fareMinor)} per seat`}
+                />
+                <DetailRow label="Timezone" value={viewTrain.timezone} />
+                <DetailRow
+                  label="Created by"
+                  value={viewTrain.createdByEmail ?? "Not recorded"}
+                />
+                <DetailRow
+                  label="Added"
+                  value={formatDate(viewTrain.createdAt)}
+                />
+                <DetailRow
+                  label="Last updated"
+                  value={formatDate(viewTrain.updatedAt)}
+                />
+              </dl>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
@@ -218,15 +399,15 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
           }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="bg-paper text-ink ring-forest-900/15">
           <AlertDialogHeader>
-            <AlertDialogTitle>
+            <AlertDialogTitle className="font-heading text-[17px] font-semibold text-forest-900">
               Delete {deleteTarget?.name ?? "this train"}?
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              This removes the train record. It cannot be undone.
+            <AlertDialogDescription className="text-[13.5px] leading-[1.55] text-ink-muted">
+              This permanently removes the train record and cannot be undone.
               {deleteTarget && deleteTarget.confirmedCount > 0
-                ? ` It has ${deleteTarget.confirmedCount} confirmed seats, so the API will refuse the delete.`
+                ? ` This train already has ${deleteTarget.confirmedCount} confirmed seats, so the API will refuse the delete.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -235,22 +416,27 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
             <p className="text-[13px] font-medium text-red-800">{deleteError}</p>
           ) : null}
 
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Keep train</AlertDialogCancel>
+          <AlertDialogFooter className="border-forest-900/10 bg-paper-dim/60">
+            <AlertDialogCancel
+              disabled={deleting}
+              className="h-10 border-forest-900/20 text-[13.5px] font-semibold text-forest-900 hover:bg-forest-900/5"
+            >
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={(event) => {
                 event.preventDefault()
                 void handleDelete()
               }}
               disabled={deleting}
-              className="gap-2 bg-red-700 text-white hover:bg-red-800"
+              className="h-10 gap-2 bg-red-700 text-white hover:bg-red-800"
             >
               {deleting ? (
                 <Loader2 className="animate-spin" aria-hidden="true" />
               ) : (
                 <Trash2 aria-hidden="true" />
               )}
-              {deleting ? "Deleting…" : "Delete train"}
+              {deleting ? "Deleting…" : "Delete permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

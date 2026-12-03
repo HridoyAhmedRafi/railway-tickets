@@ -16,6 +16,8 @@ type ApiTrain = {
   operatorUserId?: unknown
   createdByUserId?: unknown
   createdByEmail?: unknown
+  createdAt?: unknown
+  updatedAt?: unknown
 }
 
 type Train = {
@@ -34,6 +36,8 @@ type Train = {
   operatorUserId: string | null
   createdByUserId: string | null
   createdByEmail: string | null
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 type TrainInput = {
@@ -71,6 +75,10 @@ function idOrNull(value: unknown): string | null {
   return typeof value === "string" && value ? value : null
 }
 
+function dateOrNull(value: unknown): string | null {
+  return typeof value === "string" && value ? value : null
+}
+
 function toTrain(train: ApiTrain): Train {
   return {
     id: String(train.id ?? ""),
@@ -88,6 +96,8 @@ function toTrain(train: ApiTrain): Train {
     operatorUserId: idOrNull(train.operatorUserId),
     createdByUserId: idOrNull(train.createdByUserId),
     createdByEmail: idOrNull(train.createdByEmail),
+    createdAt: dateOrNull(train.createdAt),
+    updatedAt: dateOrNull(train.updatedAt),
   }
 }
 
