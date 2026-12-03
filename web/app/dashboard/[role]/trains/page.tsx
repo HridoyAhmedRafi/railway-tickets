@@ -1,13 +1,21 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 
-import { AddTrainForm } from "@/components/dashboard/add-train-form"
-import { ConsolePlaceholder } from "@/components/dashboard/console-placeholder"
-import { consoleSectionLabel } from "@/lib/console-nav"
+import { TrainsConsole } from "@/components/dashboard/trains-console"
+import { auth } from "@/lib/auth"
+import { ApiError } from "@/lib/api-client"
 import { roleFromSegment, roleLabel } from "@/lib/roles"
+import { listTrains, type Train } from "@/lib/trains-api"
 
 export const metadata: Metadata = {
   title: { absolute: "Trains · RTBS Operations" },
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : "The train list could not be loaded right now."
 }
 
 export default async function TrainsPage({
@@ -18,17 +26,27 @@ export default async function TrainsPage({
 
   if (!role) notFound()
 
-  if (role === "admin") {
-    return (
-      <ConsolePlaceholder
-        role={role}
-        label={consoleSectionLabel(role, "trains") ?? "Trains"}
-      />
-    )
-  }
+  // Trains are an admin/operator section; passengers do not have it in their nav.
+  if (role !== "admin" && role !== "train_operator") notFound()
 
-  // Trains are an operator section; passengers do not have it in their nav.
-  if (role !== "train_operator") notFound()
+  const session =
+    role === "train_operator"
+      ? await auth.api.getSession({ headers: await headers() })
+      : null
+
+  if (role === "train_operator" && !session) notFound()
+
+  let trains: Train[] = []
+  let loadError: string | null = null
+
+  try {
+    trains =
+      role === "admin"
+        ? await listTrains()
+        : await listTrains({ createdByUserId: session?.user.id ?? "" })
+  } catch (error) {
+    loadError = errorMessage(error)
+  }
 
   return (
     <div>
@@ -40,12 +58,13 @@ export default async function TrainsPage({
           Trains
         </h1>
         <p className="mt-3 text-[15px] leading-[1.6] text-ink-muted">
-          Add a train to the fleet you operate. The form is ready for the
-          create-train API, which is not connected yet.
+          {role === "admin"
+            ? "Add trains and manage every train on the platform. Each record keeps the creator's user id and email."
+            : "Add trains and manage the fleet you created. Each record keeps your user id and email as the creator."}
         </p>
       </header>
 
-      <AddTrainForm />
+      <TrainsConsole role={role} trains={trains} loadError={loadError} />
     </div>
   )
 }

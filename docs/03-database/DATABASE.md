@@ -147,6 +147,8 @@ Official references:
     "currency": "BDT"
   },
   "operatorUserId": "ObjectId | null",
+  "createdByUserId": "ObjectId | null",
+  "createdByEmail": "string | null",
   "coachTemplates": [
     {
       "code": "A",
@@ -172,6 +174,7 @@ Official references:
 - `capacity` is the configured seat capacity and must equal the sum of `coachTemplates[].seatCount`. A schedule's generated seats and coach snapshot govern that service's actual capacity.
 - `confirmedCount` is a denormalized display summary, not an inventory lock or availability source. Recompute it from confirmed booking/seat data; booking and availability decisions must use schedule-scoped allocations.
 - `operatorUserId` references a user with role `train_operator`, or `null` if unassigned. Admin can manage all trains and is the only role that may reassign ownership.
+- `createdByUserId` and `createdByEmail` record the account that added the train. They are set once on create and are never changed by edits, so ownership of a record stays traceable. Legacy trains created before this field may have `null`.
 - Seat numbers are generated `1..seatCount`; `row = ceil(n / columns)`, `column = ((n - 1) % columns) + 1`.
 - `positionMap[column - 1]` gives the seat position for the seat map.
 

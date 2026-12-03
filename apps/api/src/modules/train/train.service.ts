@@ -1,22 +1,368 @@
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { ApiError } from "../../lib/api-error.ts";
-import { trainCollection, type ITrain } from "./train.model.ts";
+import {
+  trainCollection,
+  type ICoachTemplate,
+  type IFare,
+  type ITrain,
+} from "./train.model.ts";
 
-const loadAllTrains = async (
-  filter: { operatorUserId?: string } = {}
-): Promise<ITrain[]> => {
-  const query: { operatorUserId?: ObjectId } = {};
+const MAX_FARE_MINOR = 10_000_000;
+const MAX_CAPACITY = 1000;
+const DEFAULT_TIMEZONE = "Asia/Dhaka";
 
-  if (filter.operatorUserId) {
-    if (!ObjectId.isValid(filter.operatorUserId)) {
-      throw ApiError.validation("operatorUserId must be a valid id.");
-    }
-    query.operatorUserId = new ObjectId(filter.operatorUserId);
+export type TrainActorRole = "admin" | "train_operator";
+
+export interface TrainActor {
+  userId: string;
+  email: string;
+  role: TrainActorRole;
+}
+
+export interface TrainSummary {
+  id: string;
+  name: string;
+  number: string;
+  trainNumber: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  timezone: string;
+  fareMinor: number;
+  fareCurrency: string;
+  capacity: number;
+  confirmedCount: number;
+  operatorUserId: string | null;
+  createdByUserId: string | null;
+  createdByEmail: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface TrainInput {
+  name: unknown;
+  trainNumber: unknown;
+  origin: unknown;
+  destination: unknown;
+  departureTime: unknown;
+  arrivalTime: unknown;
+  fareMinor: unknown;
+  capacity: unknown;
+  timezone?: unknown;
+}
+
+type ValidatedTrainFields = {
+  name: string;
+  number: string;
+  trainNumber: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  timezone: string;
+  fare: IFare;
+  coachTemplates: ICoachTemplate[];
+  capacity: number;
+};
+
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const readText = (value: unknown, label: string, max: number): string => {
+  if (typeof value !== "string") {
+    throw ApiError.validation(`${label} is required.`);
   }
 
-  return trainCollection.find(query).sort({ departureTime: 1 }).toArray();
+  const text = value.trim().replace(/\s+/g, " ");
+
+  if (!text) {
+    throw ApiError.validation(`${label} is required.`);
+  }
+
+  if (text.length > max) {
+    throw ApiError.validation(`${label} must be ${max} characters or fewer.`);
+  }
+
+  return text;
+};
+
+const readTime = (value: unknown, label: string): string => {
+  const text = readText(value, label, 5).padStart(5, "0");
+
+  if (!timePattern.test(text)) {
+    throw ApiError.validation(`${label} must use 24-hour HH:mm time.`);
+  }
+
+  return text;
+};
+
+const readInteger = (
+  value: unknown,
+  label: string,
+  min: number,
+  max: number
+): number => {
+  const number = typeof value === "number" ? value : Number(value);
+
+  if (!Number.isInteger(number) || number < min || number > max) {
+    throw ApiError.validation(
+      `${label} must be a whole number between ${min} and ${max}.`
+    );
+  }
+
+  return number;
+};
+
+/** One default coach keeps `capacity` equal to the sum of coach seats. */
+const defaultCoachTemplates = (capacity: number): ICoachTemplate[] => {
+  const columns = 4;
+
+  return [
+    {
+      code: "A",
+      rows: Math.ceil(capacity / columns),
+      columns,
+      seatCount: capacity,
+      positionMap: ["window", "aisle", "aisle", "window"],
+    },
+  ];
+};
+
+const validateTrainInput = (input: TrainInput): ValidatedTrainFields => {
+  const name = readText(input.name, "Train name", 120);
+  const trainNumber = readText(input.trainNumber, "Train number", 32)
+    .toUpperCase()
+    .replace(/\s+/g, "-");
+  const origin = readText(input.origin, "Origin station", 80);
+  const destination = readText(input.destination, "Destination station", 80);
+
+  if (origin.toLowerCase() === destination.toLowerCase()) {
+    throw ApiError.validation("Destination must be different from origin.");
+  }
+
+  const departureTime = readTime(input.departureTime, "Departure time");
+  const arrivalTime = readTime(input.arrivalTime, "Arrival time");
+  const fareMinor = readInteger(
+    input.fareMinor,
+    "Fare",
+    1,
+    MAX_FARE_MINOR
+  );
+  const capacity = readInteger(input.capacity, "Total seats", 1, MAX_CAPACITY);
+  const timezone =
+    typeof input.timezone === "string" && input.timezone.trim()
+      ? input.timezone.trim()
+      : DEFAULT_TIMEZONE;
+
+  return {
+    name,
+    number: trainNumber,
+    trainNumber,
+    origin,
+    destination,
+    departureTime,
+    arrivalTime,
+    timezone,
+    fare: { amountMinor: fareMinor, currency: "BDT" },
+    coachTemplates: defaultCoachTemplates(capacity),
+    capacity,
+  };
+};
+
+const toId = (value: string | ObjectId | null | undefined): string | null =>
+  value ? value.toString() : null;
+
+const toSummary = (doc: ITrain): TrainSummary => ({
+  id: toId(doc._id) ?? "",
+  name: doc.name,
+  number: doc.number || doc.trainNumber,
+  trainNumber: doc.trainNumber,
+  origin: doc.origin,
+  destination: doc.destination,
+  departureTime: doc.departureTime,
+  arrivalTime: doc.arrivalTime,
+  timezone: doc.timezone || DEFAULT_TIMEZONE,
+  fareMinor: doc.fare?.amountMinor ?? 0,
+  fareCurrency: doc.fare?.currency ?? "BDT",
+  capacity: doc.capacity ?? 0,
+  confirmedCount: doc.confirmedCount ?? 0,
+  operatorUserId: toId(doc.operatorUserId),
+  createdByUserId: toId(doc.createdByUserId),
+  createdByEmail: doc.createdByEmail ?? null,
+  createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : null,
+  updatedAt: doc.updatedAt instanceof Date ? doc.updatedAt.toISOString() : null,
+});
+
+const objectIdFrom = (value: string, label: string): ObjectId => {
+  if (!ObjectId.isValid(value)) {
+    throw ApiError.validation(`${label} must be a valid id.`);
+  }
+
+  return new ObjectId(value);
+};
+
+const loadAllTrains = async (
+  filter: { operatorUserId?: string; createdByUserId?: string } = {}
+): Promise<TrainSummary[]> => {
+  const query: Filter<ITrain> = {};
+
+  if (filter.operatorUserId) {
+    query.operatorUserId = objectIdFrom(
+      filter.operatorUserId,
+      "operatorUserId"
+    );
+  }
+
+  if (filter.createdByUserId) {
+    query.createdByUserId = objectIdFrom(
+      filter.createdByUserId,
+      "createdByUserId"
+    );
+  }
+
+  const docs = await trainCollection
+    .find(query)
+    .sort({ departureTime: 1 })
+    .limit(500)
+    .toArray();
+
+  return docs.map(toSummary);
+};
+
+const loadTrain = async (trainId: string): Promise<TrainSummary> => {
+  if (!ObjectId.isValid(trainId)) {
+    throw ApiError.notFound("That train could not be found.");
+  }
+
+  const train = await trainCollection.findOne({ _id: new ObjectId(trainId) });
+
+  if (!train) {
+    throw ApiError.notFound("That train could not be found.");
+  }
+
+  return toSummary(train);
+};
+
+const createTrain = async (
+  input: TrainInput,
+  actor: TrainActor
+): Promise<TrainSummary> => {
+  const actorUserId = objectIdFrom(actor.userId, "actor.userId");
+  const fields = validateTrainInput(input);
+  const now = new Date();
+
+  const clash = await trainCollection.findOne(
+    { trainNumber: fields.trainNumber },
+    { projection: { _id: 1 } }
+  );
+
+  if (clash) {
+    throw ApiError.conflict(
+      `Train number ${fields.trainNumber} is already in use.`
+    );
+  }
+
+  const doc: ITrain = {
+    ...fields,
+    // Operators own the trains they add. Admin-created trains stay unassigned
+    // until an admin assigns them.
+    operatorUserId: actor.role === "train_operator" ? actorUserId : null,
+    createdByUserId: actorUserId,
+    createdByEmail: actor.email.toLowerCase(),
+    confirmedCount: 0,
+    active: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const result = await trainCollection.insertOne(doc);
+
+  return toSummary({ ...doc, _id: result.insertedId });
+};
+
+const assertCanManage = (train: ITrain, actor: TrainActor): void => {
+  if (actor.role === "admin") return;
+
+  const ownerId = toId(train.createdByUserId);
+
+  if (!ownerId || ownerId !== actor.userId) {
+    // Hide other operators' trains instead of confirming that they exist.
+    throw ApiError.notFound("That train could not be found.");
+  }
+};
+
+const updateTrain = async (
+  trainId: string,
+  input: TrainInput,
+  actor: TrainActor
+): Promise<TrainSummary> => {
+  if (!ObjectId.isValid(trainId)) {
+    throw ApiError.notFound("That train could not be found.");
+  }
+
+  const id = new ObjectId(trainId);
+  const train = await trainCollection.findOne({ _id: id });
+
+  if (!train) {
+    throw ApiError.notFound("That train could not be found.");
+  }
+
+  assertCanManage(train, actor);
+
+  const fields = validateTrainInput(input);
+  const clash = await trainCollection.findOne(
+    { _id: { $ne: id }, trainNumber: fields.trainNumber },
+    { projection: { _id: 1 } }
+  );
+
+  if (clash) {
+    throw ApiError.conflict(
+      `Train number ${fields.trainNumber} is already in use.`
+    );
+  }
+
+  const updatedAt = new Date();
+
+  await trainCollection.updateOne(
+    { _id: id },
+    { $set: { ...fields, updatedAt } }
+  );
+
+  return toSummary({ ...train, ...fields, updatedAt });
+};
+
+const deleteTrain = async (
+  trainId: string,
+  actor: TrainActor
+): Promise<{ id: string }> => {
+  if (!ObjectId.isValid(trainId)) {
+    throw ApiError.notFound("That train could not be found.");
+  }
+
+  const id = new ObjectId(trainId);
+  const train = await trainCollection.findOne({ _id: id });
+
+  if (!train) {
+    throw ApiError.notFound("That train could not be found.");
+  }
+
+  assertCanManage(train, actor);
+
+  if ((train.confirmedCount ?? 0) > 0) {
+    throw ApiError.conflict(
+      "This train has confirmed bookings, so it cannot be deleted."
+    );
+  }
+
+  await trainCollection.deleteOne({ _id: id });
+
+  return { id: trainId };
 };
 
 export default {
   loadAllTrains,
+  loadTrain,
+  createTrain,
+  updateTrain,
+  deleteTrain,
 };

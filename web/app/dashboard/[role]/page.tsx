@@ -12,7 +12,7 @@ import {
   roleLabel,
   type Role,
 } from "@/lib/roles"
-import { listTrainsByOperator } from "@/lib/trains-api"
+import { listCreatedTrains } from "@/lib/trains-api"
 import { listUsers } from "@/lib/users-api"
 
 const cardClass = "rounded-xl border border-forest-900/12 bg-paper p-5"
@@ -27,7 +27,7 @@ const primaryLinkClass =
 const descriptions: Record<Role, string> = {
   admin: "Platform overview, accounts, and access management.",
   train_operator:
-    "The trains assigned to you, plus how much of their seating is booked.",
+    "The trains you created, plus how much of their seating is booked.",
   passenger: "Your bookings and travel shortcuts.",
 }
 
@@ -155,7 +155,7 @@ async function OperatorOverview({
     return (
       <section className="mt-8 rounded-xl border border-forest-900/15 bg-paper px-5 py-5">
         <p className="text-[14px] text-ink">
-          Sign in to see the trains assigned to your operator account.{" "}
+          Sign in to see the trains on your operator account.{" "}
           <Link
             href="/login"
             className="font-semibold text-forest-800 underline decoration-saffron-500 underline-offset-2 hover:text-forest-900 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
@@ -167,11 +167,11 @@ async function OperatorOverview({
     )
   }
 
-  let trains: Awaited<ReturnType<typeof listTrainsByOperator>> = []
+  let trains: Awaited<ReturnType<typeof listCreatedTrains>> = []
   let loadError: string | null = null
 
   try {
-    trains = await listTrainsByOperator(userId)
+    trains = await listCreatedTrains(userId)
   } catch (error) {
     loadError = errorMessage(error, "Your fleet could not be loaded right now.")
   }
@@ -210,10 +210,10 @@ async function OperatorOverview({
         ) : (
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <div className={cardClass}>
-              <p className={statLabelClass}>Assigned trains</p>
+              <p className={statLabelClass}>Trains created</p>
               <p className={statValueClass}>{trains.length}</p>
               <p className={cardHintClass}>
-                Only trains owned by your operator account.
+                Only trains added from your operator account.
               </p>
             </div>
             <div className={cardClass}>
@@ -239,7 +239,7 @@ async function OperatorOverview({
           id="train-list-heading"
           className="font-heading text-[18px] font-semibold text-forest-900"
         >
-          Assigned trains
+          Trains you created
         </h2>
 
         {loadError ? null : trains.length === 0 ? (
@@ -249,12 +249,19 @@ async function OperatorOverview({
               aria-hidden="true"
             />
             <p className="mt-3 text-[14.5px] font-semibold text-forest-900">
-              No trains are assigned to you yet.
+              You have not added a train yet.
             </p>
             <p className="mx-auto mt-1 max-w-md text-[13.5px] leading-[1.55] text-ink-muted">
-              An admin assigns trains to operator accounts. Your trains will
-              appear here once they are assigned.
+              Add a train from the Trains page. The trains you create appear
+              here with their seating.
             </p>
+            <Link
+              href={`${base}/trains`}
+              className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-forest-800 underline decoration-saffron-500 underline-offset-2 hover:text-forest-900 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
+            >
+              Add your first train
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
         ) : (
           <ul className="mt-4 divide-y divide-forest-900/10 rounded-xl border border-forest-900/12 bg-paper">

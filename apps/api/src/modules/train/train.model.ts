@@ -26,6 +26,9 @@ export interface ITrain {
   timezone: string;
   fare: IFare;
   operatorUserId: ObjectId | null;
+  /** Account that created the train. Legacy rows may have null. */
+  createdByUserId: ObjectId | null;
+  createdByEmail: string | null;
   coachTemplates: ICoachTemplate[];
   capacity: number;
   confirmedCount: number;

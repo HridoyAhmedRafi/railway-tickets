@@ -1,9 +1,14 @@
 "use client"
 
 import * as React from "react"
-import { Info, Plus } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Info, Loader2, Plus, Save, X } from "lucide-react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -15,10 +20,12 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { createTrain, updateTrain } from "@/app/dashboard/[role]/trains/actions"
+import type { Train } from "@/lib/trains-api"
 
 type FieldName =
   | "name"
-  | "number"
+  | "trainNumber"
   | "origin"
   | "destination"
   | "departureTime"
@@ -29,15 +36,10 @@ type FieldName =
 type Values = Record<FieldName, string>
 type Errors = Partial<Record<FieldName, string>>
 
-type SubmittedTrain = {
-  name: string
-  number: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-  fareMinor: number
-  capacity: number
+type TrainFormProps = {
+  train: Train | null
+  onSaved: (message: string) => void
+  onCancelEdit: () => void
 }
 
 type TextFieldProps = {
@@ -57,7 +59,7 @@ type TextFieldProps = {
 
 const emptyValues: Values = {
   name: "",
-  number: "",
+  trainNumber: "",
   origin: "",
   destination: "",
   departureTime: "",
@@ -68,7 +70,7 @@ const emptyValues: Values = {
 
 const fieldOrder: FieldName[] = [
   "name",
-  "number",
+  "trainNumber",
   "origin",
   "destination",
   "departureTime",
@@ -79,7 +81,7 @@ const fieldOrder: FieldName[] = [
 
 const fieldLabels: Record<FieldName, string> = {
   name: "Train name",
-  number: "Train number",
+  trainNumber: "Train number",
   origin: "Origin station",
   destination: "Destination station",
   departureTime: "Departure time",
@@ -88,13 +90,29 @@ const fieldLabels: Record<FieldName, string> = {
   capacity: "Total seats",
 }
 
+function valuesFromTrain(train: Train | null): Values {
+  if (!train) return emptyValues
+
+  return {
+    name: train.name,
+    trainNumber: train.trainNumber || train.number,
+    origin: train.origin,
+    destination: train.destination,
+    departureTime: train.departureTime,
+    arrivalTime: train.arrivalTime,
+    fare: String(train.fareMinor / 100),
+    capacity: String(train.capacity),
+  }
+}
+
 function validate(values: Values): Errors {
   const errors: Errors = {}
   const text = (value: string) => value.trim()
 
   if (!text(values.name)) errors.name = "Enter the train name."
-  if (!text(values.number)) errors.number = "Enter the train number."
+  if (!text(values.trainNumber)) errors.trainNumber = "Enter the train number."
   if (!text(values.origin)) errors.origin = "Enter the origin station."
+
   if (!text(values.destination)) {
     errors.destination = "Enter the destination station."
   } else if (
@@ -148,7 +166,10 @@ function TextField({
 }: TextFieldProps) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id} className="text-[13px] font-semibold text-forest-900">
+      <Label
+        htmlFor={id}
+        className="text-[13px] font-semibold text-forest-900"
+      >
         {label}
       </Label>
       <Input
@@ -176,15 +197,24 @@ function TextField({
   )
 }
 
-/** UI-only add-train form. It does not call the API or persist anything yet. */
-function AddTrainForm() {
-  const [values, setValues] = React.useState<Values>(emptyValues)
+/**
+ * Shared add/edit train form. Adding calls `POST /api/v1/trains`; editing calls
+ * `PATCH /api/v1/trains/{id}`. The creator comes from the signed-in session.
+ */
+function TrainForm({ train, onSaved, onCancelEdit }: TrainFormProps) {
+  const router = useRouter()
+  const [values, setValues] = React.useState<Values>(() =>
+    valuesFromTrain(train)
+  )
   const [errors, setErrors] = React.useState<Errors>({})
-  const [submitted, setSubmitted] = React.useState<SubmittedTrain | null>(null)
+  const [formError, setFormError] = React.useState<string | null>(null)
+  const [pending, setPending] = React.useState(false)
+
+  const editing = Boolean(train)
 
   function update(field: FieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
-    setSubmitted(null)
+    setFormError(null)
     setErrors((current) => {
       if (!current[field]) return current
       const next = { ...current }
@@ -193,8 +223,10 @@ function AddTrainForm() {
     })
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (pending) return
 
     const nextErrors = validate(values)
     setErrors(nextErrors)
@@ -203,227 +235,211 @@ function AddTrainForm() {
 
     if (firstInvalid) {
       document.getElementById(`train-${firstInvalid}`)?.focus()
-      setSubmitted(null)
       return
     }
 
-    setSubmitted({
+    const input = {
       name: values.name.trim(),
-      number: values.number.trim(),
+      trainNumber: values.trainNumber.trim().toUpperCase(),
       origin: values.origin.trim(),
       destination: values.destination.trim(),
       departureTime: values.departureTime,
       arrivalTime: values.arrivalTime,
       fareMinor: Math.round(Number(values.fare) * 100),
       capacity: Number(values.capacity),
-    })
+      timezone: "Asia/Dhaka",
+    }
+
+    setPending(true)
+    setFormError(null)
+
+    const result = train
+      ? await updateTrain(train.id, input)
+      : await createTrain(input)
+
+    setPending(false)
+
+    if (!result.ok) {
+      setFormError(result.message)
+      return
+    }
+
+    if (!train) setValues(emptyValues)
+    setErrors({})
+    router.refresh()
+    onSaved(result.message)
   }
 
   function clear() {
     setValues(emptyValues)
     setErrors({})
-    setSubmitted(null)
+    setFormError(null)
+
+    if (train) onCancelEdit()
   }
 
   return (
-    <>
-      <Card className="mt-8 max-w-3xl bg-paper text-ink ring-forest-900/12">
-        <CardHeader>
-          <CardTitle className="font-heading text-[18px] font-semibold text-forest-900">
-            Add a train
-          </CardTitle>
-          <CardDescription className="text-[13.5px] leading-[1.55] text-ink-muted">
-            Enter the details for a train in your fleet. Fares are stored as
-            integer poisha on the server.
-          </CardDescription>
-        </CardHeader>
+    <Card className="mt-8 max-w-3xl bg-paper text-ink ring-forest-900/12">
+      <CardHeader>
+        <CardTitle className="font-heading text-[18px] font-semibold text-forest-900">
+          {editing ? `Edit ${train?.name}` : "Add a train"}
+        </CardTitle>
+        <CardDescription className="text-[13.5px] leading-[1.55] text-ink-muted">
+          {editing
+            ? "Update the train profile. Capacity is recalculated into the default coach layout."
+            : "Enter the details for a train. Fares are stored as integer poisha and the creator is recorded from your account."}
+        </CardDescription>
+      </CardHeader>
 
-        <CardContent>
-          <Alert
-            className="mb-6 border-saffron-600/30 bg-saffron-500/10 text-forest-900"
-            role="note"
-          >
-            <Info aria-hidden="true" />
-            <AlertTitle>Saving is not connected yet</AlertTitle>
-            <AlertDescription className="text-ink-muted">
-              This form checks the details locally. Submitting does not call the
-              API or write anything to the database.
-            </AlertDescription>
-          </Alert>
-
-          <form
-            id="add-train-form"
-            onSubmit={handleSubmit}
-            noValidate
-            className="grid gap-5"
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <TextField
-                id="train-name"
-                label={fieldLabels.name}
-                value={values.name}
-                onChange={(value) => update("name", value)}
-                error={errors.name}
-                placeholder="Subarna Express"
-              />
-              <TextField
-                id="train-number"
-                label={fieldLabels.number}
-                value={values.number}
-                onChange={(value) => update("number", value)}
-                error={errors.number}
-                placeholder="EX-102"
-              />
-              <TextField
-                id="train-origin"
-                label={fieldLabels.origin}
-                value={values.origin}
-                onChange={(value) => update("origin", value)}
-                error={errors.origin}
-                placeholder="Dhaka"
-              />
-              <TextField
-                id="train-destination"
-                label={fieldLabels.destination}
-                value={values.destination}
-                onChange={(value) => update("destination", value)}
-                error={errors.destination}
-                placeholder="Chattogram"
-              />
-              <TextField
-                id="train-departureTime"
-                label={fieldLabels.departureTime}
-                value={values.departureTime}
-                onChange={(value) => update("departureTime", value)}
-                error={errors.departureTime}
-                type="time"
-              />
-              <TextField
-                id="train-arrivalTime"
-                label={fieldLabels.arrivalTime}
-                value={values.arrivalTime}
-                onChange={(value) => update("arrivalTime", value)}
-                error={errors.arrivalTime}
-                type="time"
-              />
-              <TextField
-                id="train-fare"
-                label={fieldLabels.fare}
-                value={values.fare}
-                onChange={(value) => update("fare", value)}
-                error={errors.fare}
-                hint="Example: 120 BDT becomes 12000 poisha."
-                type="number"
-                inputMode="numeric"
-                min={1}
-                step={1}
-                placeholder="120"
-              />
-              <TextField
-                id="train-capacity"
-                label={fieldLabels.capacity}
-                value={values.capacity}
-                onChange={(value) => update("capacity", value)}
-                error={errors.capacity}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={1000}
-                step={1}
-                placeholder="80"
-              />
-            </div>
-          </form>
-        </CardContent>
-
-        <CardFooter className="border-forest-900/10 bg-paper-dim/50">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="submit"
-              form="add-train-form"
-              className="h-11 gap-2 bg-forest-800 px-4 text-[14px] font-semibold text-paper hover:bg-forest-700"
-            >
-              <Plus aria-hidden="true" />
-              Add train
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={clear}
-              className="h-11 border-forest-900/20 px-4 text-[14px] font-semibold text-forest-900 hover:bg-forest-900/5"
-            >
-              Clear form
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-
-      {submitted ? (
-        <Card
-          role="status"
-          className="mt-6 max-w-3xl bg-paper text-ink ring-forest-700/25"
+      <CardContent>
+        <Alert
+          className="mb-6 border-forest-700/20 bg-forest-700/8 text-forest-900"
+          role="note"
         >
-          <CardHeader>
-            <CardTitle className="font-heading text-[17px] font-semibold text-forest-900">
-              Ready to save — nothing was saved
-            </CardTitle>
-            <CardDescription className="text-[13.5px] leading-[1.55] text-ink-muted">
-              This preview shows what would be sent once the create-train API is
-              connected.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-x-6 gap-y-3 text-[14px] sm:grid-cols-2">
-              <div>
-                <dt className="text-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-                  Train
-                </dt>
-                <dd className="mt-1 font-semibold text-forest-900">
-                  {submitted.name}{" "}
-                  <span className="font-medium text-ink-muted">
-                    {submitted.number}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-                  Route
-                </dt>
-                <dd className="mt-1 text-forest-900">
-                  {submitted.origin} to {submitted.destination}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-                  Departure / arrival
-                </dt>
-                <dd className="mt-1 text-forest-900">
-                  {submitted.departureTime} – {submitted.arrivalTime}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-                  Fare
-                </dt>
-                <dd className="mt-1 text-forest-900">
-                  {submitted.fareMinor / 100} BDT (
-                  {submitted.fareMinor.toLocaleString("en-US")} poisha)
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-                  Seats
-                </dt>
-                <dd className="mt-1 text-forest-900">
-                  {submitted.capacity.toLocaleString("en-US")} seats
-                </dd>
-              </div>
-            </dl>
-          </CardContent>
-        </Card>
-      ) : null}
-    </>
+          <Info aria-hidden="true" />
+          <AlertTitle>
+            {editing ? "Editing an existing train" : "Saved to the database"}
+          </AlertTitle>
+          <AlertDescription className="text-ink-muted">
+            {editing
+              ? "Saving updates the train record. The original creator stays unchanged."
+              : "Submitting writes the train through the API and records your user id and email as the creator."}
+          </AlertDescription>
+        </Alert>
+
+        <form
+          id="add-train-form"
+          onSubmit={handleSubmit}
+          noValidate
+          className="grid gap-5"
+        >
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              id="train-name"
+              label={fieldLabels.name}
+              value={values.name}
+              onChange={(value) => update("name", value)}
+              error={errors.name}
+              placeholder="Subarna Express"
+            />
+            <TextField
+              id="train-trainNumber"
+              label={fieldLabels.trainNumber}
+              value={values.trainNumber}
+              onChange={(value) => update("trainNumber", value)}
+              error={errors.trainNumber}
+              placeholder="EX-102"
+            />
+            <TextField
+              id="train-origin"
+              label={fieldLabels.origin}
+              value={values.origin}
+              onChange={(value) => update("origin", value)}
+              error={errors.origin}
+              placeholder="Dhaka"
+            />
+            <TextField
+              id="train-destination"
+              label={fieldLabels.destination}
+              value={values.destination}
+              onChange={(value) => update("destination", value)}
+              error={errors.destination}
+              placeholder="Chattogram"
+            />
+            <TextField
+              id="train-departureTime"
+              label={fieldLabels.departureTime}
+              value={values.departureTime}
+              onChange={(value) => update("departureTime", value)}
+              error={errors.departureTime}
+              type="time"
+            />
+            <TextField
+              id="train-arrivalTime"
+              label={fieldLabels.arrivalTime}
+              value={values.arrivalTime}
+              onChange={(value) => update("arrivalTime", value)}
+              error={errors.arrivalTime}
+              type="time"
+            />
+            <TextField
+              id="train-fare"
+              label={fieldLabels.fare}
+              value={values.fare}
+              onChange={(value) => update("fare", value)}
+              error={errors.fare}
+              hint="Example: 120 BDT becomes 12000 poisha."
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              placeholder="120"
+            />
+            <TextField
+              id="train-capacity"
+              label={fieldLabels.capacity}
+              value={values.capacity}
+              onChange={(value) => update("capacity", value)}
+              error={errors.capacity}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1000}
+              step={1}
+              placeholder="80"
+            />
+          </div>
+
+          {formError ? (
+            <Alert variant="destructive" role="alert">
+              <AlertTitle>Could not save the train</AlertTitle>
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          ) : null}
+        </form>
+      </CardContent>
+
+      <CardFooter className="border-forest-900/10 bg-paper-dim/50">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="submit"
+            form="add-train-form"
+            disabled={pending}
+            className="h-11 gap-2 bg-forest-800 px-4 text-[14px] font-semibold text-paper hover:bg-forest-700"
+          >
+            {pending ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : editing ? (
+              <Save aria-hidden="true" />
+            ) : (
+              <Plus aria-hidden="true" />
+            )}
+            {pending
+              ? "Saving…"
+              : editing
+                ? "Save changes"
+                : "Add train"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={clear}
+            disabled={pending}
+            className="h-11 border-forest-900/20 px-4 text-[14px] font-semibold text-forest-900 hover:bg-forest-900/5"
+          >
+            {editing ? (
+              <>
+                <X aria-hidden="true" />
+                Cancel edit
+              </>
+            ) : (
+              "Clear form"
+            )}
+          </Button>
+        </div>
+      </CardFooter>
+    </Card>
   )
 }
 
-export { AddTrainForm }
+export { TrainForm }

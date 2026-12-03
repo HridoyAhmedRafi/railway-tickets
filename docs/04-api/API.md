@@ -597,10 +597,13 @@ Create body:
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| `GET` | `/admin/trains` | Admin, Operator | List (operator sees own) |
-| `POST` | `/admin/trains` | Admin | Create |
-| `GET` | `/admin/trains/{id}` | Admin, Operator | Detail |
-| `PATCH` | `/admin/trains/{id}` | Admin, Operator (own) | Update train profile/name/coaches |
+| `GET` | `/trains` | Admin, Operator | List; an Operator sees trains they created (`?createdByUserId=`) |
+| `POST` | `/trains` | Admin, Operator | Create; the creator is recorded from the signed-in account |
+| `GET` | `/trains/{id}` | Admin, Operator (own) | Detail |
+| `PATCH` | `/trains/{id}` | Admin, Operator (own) | Update train profile |
+| `DELETE` | `/trains/{id}` | Admin, Operator (own) | Delete when there are no confirmed seats |
+
+Create/update body:
 
 ```json
 {
@@ -612,14 +615,19 @@ Create body:
   "arrivalTime": "17:45",
   "timezone": "Asia/Dhaka",
   "fare": { "amountMinor": 85000, "currency": "BDT" },
-  "operatorUserId": "66f1...",
-  "coachTemplates": [
-    { "code": "A", "rows": 25, "columns": 4, "seatCount": 100, "positionMap": ["window", "aisle", "aisle", "window"] }
-  ]
+  "capacity": 100
 }
 ```
 
-`number` is populated from `trainNumber`; clients cannot set conflicting values. `capacity` is derived from coach-template seat counts. `confirmedCount` is server-maintained and is not accepted from clients. Only Admin may change `operatorUserId`. An Operator can edit their own train's permitted profile and coach-template fields but cannot reassign ownership.
+- `number` mirrors `trainNumber`; `trainNumber` is normalized to uppercase and must be unique.
+- `createdByUserId` and `createdByEmail` are set server-side on create and returned in every response. Clients cannot set or change them.
+- An Operator may list, update, and delete only trains whose `createdByUserId` matches their account. Admin may manage all trains.
+- `operatorUserId` is set to the creating operator for operator-created trains and to `null` for admin-created trains until an admin assigns it.
+- `capacity` is an integer from 1 to 1000. The API derives a default single-coach template so `capacity` equals the sum of `coachTemplates[].seatCount`.
+- `confirmedCount` is server-maintained and is not accepted from clients. `DELETE` returns `409 CONFLICT` when the train has confirmed seats.
+- Actor provenance: the web server action supplies an `actor` object from the Better Auth session. API-side session validation is still pending, so direct API calls are not authenticated yet.
+
+The implementation mounts these routes at `/api/v1/trains`; the earlier `/admin/trains` path in this section was not used.
 
 ### 6.3 Routes
 
