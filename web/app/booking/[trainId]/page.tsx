@@ -7,11 +7,11 @@ import {
   CalendarDays,
   Clock,
   RefreshCw,
-  Ticket,
   TrainFront,
   Users,
 } from "lucide-react"
 
+import { PassengerDetailsForm } from "@/components/booking/passenger-details-form"
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 import { ApiError } from "@/lib/api-client"
@@ -101,6 +101,7 @@ export default async function BookingPage({
   const searchHref = returnQuery.has("from")
     ? `/search?${returnQuery.toString()}`
     : "/search"
+  const returnTo = `/booking/${encodeURIComponent(trainId)}?${returnQuery.toString()}`
 
   let train: Train | null = null
   let loadFailed = false
@@ -184,7 +185,7 @@ export default async function BookingPage({
 
             <p className="mt-5 max-w-[56ch] text-[15px] leading-[1.65] text-paper/65">
               {train
-                ? "Check the train, times, and fare below. Passenger details and seats come next."
+                ? "Check the train, times, and fare, then add each passenger's details."
                 : "This page holds the trip you picked from search. Use the link below to go back and choose a train."}
             </p>
           </div>
@@ -337,8 +338,8 @@ export default async function BookingPage({
                   </div>
 
                   <p className="mt-4 text-[12.5px] leading-[1.6] text-ink-muted">
-                    Seat selection and payment are not connected yet, so nothing
-                    will be charged from this page.
+                    Seat selection and payment are not connected yet. For now,
+                    Book only checks that you are signed in.
                   </p>
                 </aside>
               </div>
@@ -346,19 +347,11 @@ export default async function BookingPage({
           </div>
 
           {train ? (
-            <div className="mt-5 rounded-2xl border border-dashed border-forest-900/20 bg-paper px-6 py-10 text-center">
-              <span className="mx-auto grid size-11 place-items-center rounded-xl bg-forest-800/8 text-forest-800">
-                <Ticket className="size-5" aria-hidden="true" />
-              </span>
-              <h2 className="mt-4 font-heading text-[19px] font-semibold text-forest-900">
-                Passenger details come next
-              </h2>
-              <p className="mx-auto mt-2 max-w-[54ch] text-[13.5px] leading-[1.65] text-ink-muted">
-                Seat choice, passenger information, and payment will be added
-                here. For now, this page confirms the train you selected and
-                keeps your search one click away.
-              </p>
-            </div>
+            <PassengerDetailsForm
+              key={`passengers-${passengers}`}
+              passengers={passengers}
+              returnTo={returnTo}
+            />
           ) : null}
         </section>
       </main>

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 
 import {
@@ -39,7 +40,8 @@ function validate(values: Values): Errors {
   return errors
 }
 
-function SignInForm() {
+function SignInForm({ redirectTo }: { redirectTo?: string }) {
+  const router = useRouter()
   const [values, setValues] = React.useState<Values>({
     email: "",
     password: "",
@@ -106,6 +108,11 @@ function SignInForm() {
         }
 
         setServerError(error.message || "We could not sign you in. Try again.")
+        return
+      }
+
+      if (redirectTo) {
+        router.replace(redirectTo)
         return
       }
 
