@@ -415,6 +415,8 @@ Rules:
 
 Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, `403 EMAIL_NOT_VERIFIED`.
 
+**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ actor, trainId, journeyDate, passengers }`. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations, accepts no payment, and the web booking form does not call it yet. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
+
 ### 4.2 List my bookings
 
 `GET /bookings?limit=20&cursor=...&status=confirmed`
