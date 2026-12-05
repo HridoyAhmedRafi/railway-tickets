@@ -31,37 +31,123 @@ type BookingActor = {
   role: "passenger"
 }
 
+type ApiBookingPassenger = {
+  passengerId?: unknown
+  name?: unknown
+  age?: unknown
+  gender?: unknown
+}
+
 type ApiBooking = {
   id?: unknown
   pnr?: unknown
   status?: unknown
+  train?: unknown
+  journey?: unknown
+  passengers?: unknown
+  farePerPassengerMinor?: unknown
+  passengerCount?: unknown
   totalMinor?: unknown
   currency?: unknown
   holdExpiresAt?: unknown
+  paymentGraceUntil?: unknown
+  createdAt?: unknown
+}
+
+type BookingPassenger = {
+  passengerId: string
+  name: string
+  age: number
+  gender: BookingGender
+}
+
+type BookingJourney = {
+  fromStation: string
+  toStation: string
+  departureAt: string
+  arrivalAt: string
+  serviceDate: string
 }
 
 type Booking = {
   id: string
   pnr: string
   status: string
+  train: { number: string; name: string }
+  journey: BookingJourney
+  passengers: BookingPassenger[]
+  farePerPassengerMinor: number
+  passengerCount: number
   totalMinor: number
   currency: string
   holdExpiresAt: string | null
+  paymentGraceUntil: string | null
+  createdAt: string | null
 }
 
 function text(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() ? value : fallback
 }
 
+function number(value: unknown): number {
+  return Number(value) || 0
+}
+
+function dateOrNull(value: unknown): string | null {
+  return typeof value === "string" && value ? value : null
+}
+
+function toGender(value: unknown): BookingGender {
+  return value === "female" || value === "other" ? value : "male"
+}
+
+function toPassengers(value: unknown): BookingPassenger[] {
+  if (!Array.isArray(value)) return []
+
+  return value.map((entry) => {
+    const row = (entry ?? {}) as ApiBookingPassenger
+
+    return {
+      passengerId: text(row.passengerId, ""),
+      name: text(row.name, "Passenger"),
+      age: number(row.age),
+      gender: toGender(row.gender),
+    }
+  })
+}
+
+function toJourney(value: unknown): BookingJourney {
+  const journey = (value ?? {}) as Record<string, unknown>
+
+  return {
+    fromStation: text(journey.fromStation, "—"),
+    toStation: text(journey.toStation, "—"),
+    departureAt: text(journey.departureAt, ""),
+    arrivalAt: text(journey.arrivalAt, ""),
+    serviceDate: text(journey.serviceDate, ""),
+  }
+}
+
 function toBooking(booking: ApiBooking): Booking {
+  const train = (booking.train ?? {}) as Record<string, unknown>
+
   return {
     id: text(booking.id, ""),
     pnr: text(booking.pnr, ""),
     status: text(booking.status, "pending_payment"),
-    totalMinor: Number(booking.totalMinor) || 0,
+    train: {
+      number: text(train.number, "—"),
+      name: text(train.name, "Unnamed train"),
+    },
+    journey: toJourney(booking.journey),
+    passengers: toPassengers(booking.passengers),
+    farePerPassengerMinor: number(booking.farePerPassengerMinor),
+    passengerCount: number(booking.passengerCount),
+    totalMinor: number(booking.totalMinor),
     currency: text(booking.currency, "BDT"),
-    holdExpiresAt:
-      typeof booking.holdExpiresAt === "string" ? booking.holdExpiresAt : null,
+    holdExpiresAt: dateOrNull(booking.holdExpiresAt),
+    paymentGraceUntil: dateOrNull(booking.paymentGraceUntil),
+    createdAt: dateOrNull(booking.createdAt),
   }
 }
 
@@ -76,11 +162,23 @@ function createBooking(
   }).then(toBooking)
 }
 
-export { countMyBookings, createBooking }
+/**
+ * Loads one booking for its owner. The API returns 404 when the booking does
+ * not exist or belongs to somebody else.
+ */
+function getBooking(bookingId: string, userId: string): Promise<Booking> {
+  return apiRequest<ApiBooking>(
+    `/bookings/${encodeURIComponent(bookingId)}?userId=${encodeURIComponent(userId)}`
+  ).then(toBooking)
+}
+
+export { countMyBookings, createBooking, getBooking }
 export type {
   Booking,
   BookingActor,
   BookingGender,
   BookingInput,
+  BookingJourney,
+  BookingPassenger,
   BookingPassengerInput,
 }

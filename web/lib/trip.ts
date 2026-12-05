@@ -1,5 +1,49 @@
 /** Presentation helpers shared by trip search and booking. */
 
+const DHAKA_OFFSET = "+06:00"
+const BOOKING_CUTOFF_MINUTES = 5
+
+/** Today's date in Bangladesh, independent of the browser's timezone. */
+function dhakaToday(): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date())
+
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value ?? ""
+
+  return `${part("year")}-${part("month")}-${part("day")}`
+}
+
+/** The instant booking closes: 5 minutes before the origin departure. */
+function bookingCutoff(date: string, departureTime: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  if (!/^\d{1,2}:\d{2}$/.test(departureTime)) return null
+
+  const [hours, minutes] = departureTime.split(":").map(Number)
+  if (hours > 23 || minutes > 59) return null
+
+  const padded = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
+  const departureAt = new Date(`${date}T${padded}:00${DHAKA_OFFSET}`)
+
+  if (Number.isNaN(departureAt.getTime())) return null
+
+  return new Date(departureAt.getTime() - BOOKING_CUTOFF_MINUTES * 60_000)
+}
+
+function bookingClosed(
+  date: string,
+  departureTime: string,
+  now: Date = new Date()
+): boolean {
+  const cutoff = bookingCutoff(date, departureTime)
+
+  return cutoff ? now.getTime() >= cutoff.getTime() : false
+}
+
 function parseJourneyDate(value: string | undefined | null): string | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
 
@@ -68,6 +112,34 @@ function durationLabel(departure: string, arrival: string): string | null {
   return `${minutes}m`
 }
 
+/** Bangladesh has no daylight saving, so timestamps display in Asia/Dhaka. */
+function formatDhakaClock(value: string): string | null {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Dhaka",
+  }).format(date)
+}
+
+function formatDhakaDateTime(value: string): string | null {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Dhaka",
+  }).format(date)
+}
+
 function bdt(amountMinor: number): string {
   return `${(amountMinor / 100).toLocaleString("en-US", {
     maximumFractionDigits: 2,
@@ -76,7 +148,12 @@ function bdt(amountMinor: number): string {
 
 export {
   bdt,
+  bookingClosed,
+  bookingCutoff,
+  dhakaToday,
   durationLabel,
+  formatDhakaClock,
+  formatDhakaDateTime,
   formatJourneyDate,
   parseJourneyDate,
   parsePassengers,

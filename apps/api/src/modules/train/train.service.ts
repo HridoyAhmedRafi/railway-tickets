@@ -10,6 +10,8 @@ import {
 const MAX_FARE_MINOR = 10_000_000;
 const MAX_CAPACITY = 1000;
 const DEFAULT_TIMEZONE = "Asia/Dhaka";
+const BOOKING_CUTOFF_MINUTES = 5;
+const DHAKA_OFFSET = "+06:00";
 
 export type TrainActorRole = "admin" | "train_operator";
 
@@ -224,6 +226,42 @@ type TrainListFilter = {
   createdByUserId?: string;
   origin?: string;
   destination?: string;
+  date?: string;
+};
+
+const parseServiceDate = (value: string): string => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw ApiError.validation("date must be a date in YYYY-MM-DD format.");
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    throw ApiError.validation("date is not a real calendar date.");
+  }
+
+  return value;
+};
+
+/** The instant booking closes: 5 minutes before the origin departure. */
+const bookingCutoff = (
+  serviceDate: string,
+  departureTime: string
+): Date | null => {
+  if (!timePattern.test(departureTime)) return null;
+
+  const departure = new Date(
+    `${serviceDate}T${departureTime}:00${DHAKA_OFFSET}`
+  );
+
+  if (Number.isNaN(departure.getTime())) return null;
+
+  return new Date(departure.getTime() - BOOKING_CUTOFF_MINUTES * 60_000);
 };
 
 const loadAllTrains = async (
@@ -259,7 +297,19 @@ const loadAllTrains = async (
     .limit(500)
     .toArray();
 
-  return docs.map(toSummary);
+  if (!filter.date) return docs.map(toSummary);
+
+  const serviceDate = parseServiceDate(filter.date);
+  const now = Date.now();
+
+  // Search only offers trains that can still be booked for the requested
+  // service date; booking closes 5 minutes before departure.
+  return docs
+    .filter((doc) => {
+      const cutoff = bookingCutoff(serviceDate, doc.departureTime);
+      return cutoff !== null && now < cutoff.getTime();
+    })
+    .map(toSummary);
 };
 
 const loadTrain = async (trainId: string): Promise<TrainSummary> => {

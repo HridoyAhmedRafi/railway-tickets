@@ -18,7 +18,10 @@ import { ApiError } from "@/lib/api-client"
 import { stationByCode } from "@/lib/stations"
 import {
   bdt,
+  bookingClosed,
+  bookingCutoff,
   durationLabel,
+  formatDhakaDateTime,
   formatJourneyDate,
   parseJourneyDate,
   parsePassengers,
@@ -120,6 +123,11 @@ export default async function BookingPage({
     ? durationLabel(train.departureTime, train.arrivalTime)
     : null
 
+  const cutoff = date && train ? bookingCutoff(date, train.departureTime) : null
+  const closed =
+    date && train ? bookingClosed(date, train.departureTime) : false
+  const cutoffLabel = cutoff ? formatDhakaDateTime(cutoff.toISOString()) : null
+
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
@@ -185,7 +193,9 @@ export default async function BookingPage({
 
             <p className="mt-5 max-w-[56ch] text-[15px] leading-[1.65] text-paper/65">
               {train
-                ? "Check the train, times, and fare, then add each passenger's details."
+                ? closed
+                  ? "This train can no longer be booked for the selected date. Choose another train or journey date."
+                  : "Check the train, times, and fare, then add each passenger's details."
                 : "This page holds the trip you picked from search. Use the link below to go back and choose a train."}
             </p>
           </div>
@@ -245,16 +255,16 @@ export default async function BookingPage({
                   <p className="mt-3 font-mono text-[12px] font-semibold tracking-[0.12em] text-forest-700">
                     {train.trainNumber}
                   </p>
-                  <p className="mt-1 font-heading text-[24px] leading-tight font-semibold text-forest-900 [overflow-wrap:anywhere]">
+                  <p className="mt-1 font-heading text-[24px] leading-tight font-semibold [overflow-wrap:anywhere] text-forest-900">
                     {train.name}
                   </p>
 
                   <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
                     <div className="min-w-0">
-                      <p className="font-heading text-[28px] leading-none font-semibold tabular-nums text-forest-900">
+                      <p className="font-heading text-[28px] leading-none font-semibold text-forest-900 tabular-nums">
                         {train.departureTime}
                       </p>
-                      <p className="mt-2 text-[13.5px] font-medium text-ink [overflow-wrap:anywhere]">
+                      <p className="mt-2 text-[13.5px] font-medium [overflow-wrap:anywhere] text-ink">
                         {train.origin}
                       </p>
                     </div>
@@ -277,10 +287,10 @@ export default async function BookingPage({
                     </div>
 
                     <div className="min-w-0 text-right">
-                      <p className="font-heading text-[28px] leading-none font-semibold tabular-nums text-forest-900">
+                      <p className="font-heading text-[28px] leading-none font-semibold text-forest-900 tabular-nums">
                         {train.arrivalTime}
                       </p>
-                      <p className="mt-2 text-[13.5px] font-medium text-ink [overflow-wrap:anywhere]">
+                      <p className="mt-2 text-[13.5px] font-medium [overflow-wrap:anywhere] text-ink">
                         {train.destination}
                       </p>
                     </div>
@@ -314,7 +324,7 @@ export default async function BookingPage({
                   <dl className="mt-4 space-y-3 text-[14px]">
                     <div className="flex items-baseline justify-between gap-4">
                       <dt className="text-ink-muted">Fare per passenger</dt>
-                      <dd className="font-medium tabular-nums text-forest-900">
+                      <dd className="font-medium text-forest-900 tabular-nums">
                         {bdt(train.fareMinor)}
                       </dd>
                     </div>
@@ -322,7 +332,7 @@ export default async function BookingPage({
                       <dt className="text-ink-muted">
                         {passengersLabel(passengers)}
                       </dt>
-                      <dd className="font-medium tabular-nums text-forest-900">
+                      <dd className="font-medium text-forest-900 tabular-nums">
                         × {passengers}
                       </dd>
                     </div>
@@ -332,15 +342,15 @@ export default async function BookingPage({
                     <p className="text-[13px] font-semibold text-forest-900">
                       Total
                     </p>
-                    <p className="font-heading text-[22px] font-semibold tabular-nums text-forest-900">
+                    <p className="font-heading text-[22px] font-semibold text-forest-900 tabular-nums">
                       {bdt(train.fareMinor * passengers)}
                     </p>
                   </div>
 
                   <p className="mt-4 text-[12.5px] leading-[1.6] text-ink-muted">
-                    Seat selection and payment are not connected yet. Book saves
-                    your passenger details as an unpaid booking and shows the
-                    booking ID.
+                    {closed
+                      ? `Booking closed${cutoffLabel ? ` at ${cutoffLabel}` : ""}. Choose another train or journey date to continue.`
+                      : "Seat selection is not connected yet. Book saves your passenger details as an unpaid booking and takes you to payment."}
                   </p>
                 </aside>
               </div>
@@ -348,13 +358,49 @@ export default async function BookingPage({
           </div>
 
           {train ? (
-            <PassengerDetailsForm
-              key={`passengers-${passengers}`}
-              trainId={train.id}
-              journeyDate={date}
-              passengers={passengers}
-              returnTo={returnTo}
-            />
+            closed ? (
+              <section
+                aria-labelledby="booking-closed-heading"
+                className="mt-5 rounded-2xl border border-forest-900/12 bg-paper p-5 shadow-[0_18px_44px_-38px_rgba(7,33,26,0.5)] sm:p-7"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-800 text-paper">
+                    <Clock className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2
+                      id="booking-closed-heading"
+                      className="font-heading text-[20px] font-semibold text-forest-900"
+                    >
+                      Booking closed for this train
+                    </h2>
+                    <p className="mt-1.5 max-w-[62ch] text-[13.5px] leading-[1.65] text-ink-muted">
+                      Booking closes 5 minutes before departure.
+                      {cutoffLabel
+                        ? ` ${train.trainNumber} closed at ${cutoffLabel}.`
+                        : ""}{" "}
+                      Choose another train or a later journey date.
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <Link href={searchHref} className={primaryActionClass}>
+                        Back to search results
+                      </Link>
+                      <Link href="/" className={secondaryActionClass}>
+                        Back to home
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <PassengerDetailsForm
+                key={`passengers-${passengers}`}
+                trainId={train.id}
+                journeyDate={date}
+                passengers={passengers}
+                returnTo={returnTo}
+              />
+            )
           ) : null}
         </section>
       </main>

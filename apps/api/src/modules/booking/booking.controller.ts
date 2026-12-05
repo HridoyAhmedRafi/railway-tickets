@@ -66,6 +66,20 @@ const getBookingCount = async (req: Request, res: Response) => {
   res.send({ data: { count } });
 };
 
+const getBooking = async (req: Request, res: Response) => {
+  const { userId } = req.query;
+
+  if (typeof userId !== "string") {
+    throw ApiError.validation("userId is required.");
+  }
+
+  const booking = await bookingService.getBookingForUser(
+    userId,
+    readString(req.params.id)
+  );
+  res.send({ data: booking });
+};
+
 const createBooking = async (req: Request, res: Response) => {
   const actor = readActor(req.body);
   const booking = await bookingService.createBooking(
@@ -77,5 +91,6 @@ const createBooking = async (req: Request, res: Response) => {
 
 export default {
   getBookingCount,
+  getBooking,
   createBooking,
 };

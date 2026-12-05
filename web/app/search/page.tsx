@@ -104,6 +104,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       const trains = await listTrains({
         origin: route.from.name,
         destination: route.to.name,
+        date: date ?? undefined,
       })
 
       matchingTrains = trains.map((train) => ({
@@ -129,7 +130,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       <SiteHeader />
 
       <main id="main" className="flex-1 scroll-mt-24 bg-paper">
-        <section className="bg-forest-900 pb-28 pt-8 sm:pt-10">
+        <section className="bg-forest-900 pt-8 pb-28 sm:pt-10">
           <div className="mx-auto max-w-300 px-5 sm:px-6 lg:px-8">
             <nav
               aria-label="Breadcrumb"
@@ -258,8 +259,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           ) : resultCount === 0 ? (
             <ResultsPanel
               icon={<TrainFront className="size-5" aria-hidden="true" />}
-              title="No trains found"
-              description={`We couldn't find a train from ${route.from.name} to ${route.to.name}. Try another route or journey date.`}
+              title="No bookable trains"
+              description={`We couldn't find a train from ${route.from.name} to ${route.to.name}${date ? ` on ${dateLabel}` : ""} that is still open for booking. Booking closes 5 minutes before departure, so try another journey date or route.`}
             >
               <a href="#trip-search" className={primaryActionClass}>
                 Adjust search

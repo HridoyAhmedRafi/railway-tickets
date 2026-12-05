@@ -4,16 +4,11 @@ import * as React from "react"
 import { ChevronDown, TriangleAlert } from "lucide-react"
 
 import { stations } from "@/lib/stations"
+import { dhakaToday } from "@/lib/trip"
 import { cn } from "@/lib/utils"
 
 const controlClass =
   "mt-0.5 h-11 w-full min-w-0 appearance-none rounded-md bg-transparent text-[15px] font-medium text-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper aria-invalid:ring-2 aria-invalid:ring-alert/60 aria-invalid:ring-offset-2 aria-invalid:ring-offset-paper motion-reduce:transition-none"
-
-function toLocalDate(date: Date) {
-  const month = `${date.getMonth() + 1}`.padStart(2, "0")
-  const day = `${date.getDate()}`.padStart(2, "0")
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 function Field({
   htmlFor,
@@ -130,7 +125,7 @@ function TripSearchForm({
     const input = dateRef.current
     if (!input) return
 
-    const current = toLocalDate(new Date())
+    const current = dhakaToday()
     input.min = current
     if (!input.value) input.value = current
   }, [])
@@ -161,7 +156,7 @@ function TripSearchForm({
       fail("Choose a journey date.", "journey-date")
       return
     }
-    if (dateRef.current.value < toLocalDate(new Date())) {
+    if (dateRef.current.value < dhakaToday()) {
       event.preventDefault()
       fail("Choose today or a later date.", "journey-date")
       return

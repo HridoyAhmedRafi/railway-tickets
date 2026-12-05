@@ -415,7 +415,7 @@ Rules:
 
 Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, `403 EMAIL_NOT_VERIFIED`.
 
-**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ actor, trainId, journeyDate, passengers }`. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations and accepts no payment. The web booking form calls it through a server action, using the Better Auth session as the actor, and shows the returned booking ID, PNR, unpaid status, and total. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
+**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ actor, trainId, journeyDate, passengers }`. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations and accepts no payment. The web booking form calls it through a server action, using the Better Auth session as the actor, then redirects to `/payment/{id}`; the payment page reloads the booking through the interim `GET /bookings/{id}` below. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
 
 ### 4.2 List my bookings
 
@@ -470,6 +470,8 @@ Owner or staff. Staff access requires `X-Audit-Reason` and is audited. Returns t
 }
 ```
 
+**Current build note.** The interim `GET /api/v1/bookings/{id}?userId=` returns the same summary as `POST /bookings` for the booking's owner. A booking that does not exist or belongs to another account returns `404`, so ids cannot be probed. There is no `Authorization` header or payment summary yet.
+
 ### 4.4 Get booking by PNR
 
 `GET /bookings/by-pnr/{pnr}`
@@ -502,6 +504,8 @@ Rules:
 - If an unexpired session exists, return it (same `gatewayUrl`).
 - If `now >= paymentGraceUntil`, return `409 BOOKING_EXPIRED`.
 - Amount is server-side `totalMinor`.
+
+**Current build note.** No payment-session endpoint is implemented. The payment page reviews the unpaid booking and its `Payment Now` button is a placeholder that says the gateway is not connected; it creates no payment record and takes no money.
 
 ### 4.6 Cancel booking
 
@@ -599,7 +603,7 @@ Create body:
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| `GET` | `/trains` | Admin, Operator; public read for trip search | List; filter by route with `?origin=&destination=`. An Operator sees trains they created (`?createdByUserId=`) |
+| `GET` | `/trains` | Admin, Operator; public read for trip search | List; filter by route with `?origin=&destination=` and by bookable service date with `?date=`. An Operator sees trains they created (`?createdByUserId=`) |
 | `POST` | `/trains` | Admin, Operator | Create; the creator is recorded from the signed-in account |
 | `GET` | `/trains/{id}` | Admin, Operator (own) | Detail |
 | `PATCH` | `/trains/{id}` | Admin, Operator (own) | Update train profile |
@@ -623,6 +627,7 @@ Create/update body:
 
 - `number` mirrors `trainNumber`; `trainNumber` is normalized to uppercase and must be unique.
 - `GET /trains?origin=Dhaka&destination=Chattogram` returns only trains on that route. Matching is exact on the stored station name, case-insensitive, and results are sorted by `departureTime`. The passenger search page uses this route-filtered list until `GET /trips/search` (`/trips/search?from=DHK&to=CTG&date=…&passengers=…`) is implemented.
+- Adding `&date=2026-12-05` keeps only trains whose 5-minute-pre-departure booking cutoff has not passed for that service date, so search never offers a train that can no longer be booked. An invalid `date` returns `400 VALIDATION_ERROR`.
 - `createdByUserId` and `createdByEmail` are set server-side on create and returned in every response. Clients cannot set or change them.
 - An Operator may list, update, and delete only trains whose `createdByUserId` matches their account. Admin may manage all trains.
 - `operatorUserId` is set to the creating operator for operator-created trains and to `null` for admin-created trains until an admin assigns it.

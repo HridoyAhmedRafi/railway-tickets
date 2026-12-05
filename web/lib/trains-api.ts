@@ -63,6 +63,7 @@ type TrainListFilter = {
   createdByUserId?: string
   origin?: string
   destination?: string
+  date?: string
 }
 
 function text(value: unknown, fallback: string): string {
@@ -112,6 +113,7 @@ async function listTrains(filter: TrainListFilter = {}): Promise<Train[]> {
   }
   if (filter.origin) params.set("origin", filter.origin)
   if (filter.destination) params.set("destination", filter.destination)
+  if (filter.date) params.set("date", filter.date)
 
   const query = params.size ? `?${params.toString()}` : ""
   const trains = await apiRequest<ApiTrain[]>(`/trains${query}`)
@@ -125,9 +127,9 @@ function listCreatedTrains(operatorUserId: string): Promise<Train[]> {
 }
 
 function getTrain(trainId: string): Promise<Train> {
-  return apiRequest<ApiTrain>(
-    `/trains/${encodeURIComponent(trainId)}`
-  ).then(toTrain)
+  return apiRequest<ApiTrain>(`/trains/${encodeURIComponent(trainId)}`).then(
+    toTrain
+  )
 }
 
 function createTrain(input: TrainInput, actor: TrainActor): Promise<Train> {
@@ -148,7 +150,10 @@ function updateTrain(
   }).then(toTrain)
 }
 
-function deleteTrain(trainId: string, actor: TrainActor): Promise<{ id: string }> {
+function deleteTrain(
+  trainId: string,
+  actor: TrainActor
+): Promise<{ id: string }> {
   return apiRequest<{ id: string }>(`/trains/${encodeURIComponent(trainId)}`, {
     method: "DELETE",
     body: { actor },

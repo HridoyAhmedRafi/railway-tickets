@@ -253,7 +253,7 @@ const createBooking = async (
     throw new ApiError(
       409,
       "BOOKING_CLOSED",
-      `Booking closes ${BOOKING_CUTOFF_MINUTES} minutes before departure.`
+      `Booking closes ${BOOKING_CUTOFF_MINUTES} minutes before departure. Choose another train or journey date.`
     );
   }
 
@@ -341,7 +341,36 @@ const countForUser = async (userId: string): Promise<number> => {
   return bookingCollection.countDocuments({ userId: new ObjectId(userId) });
 };
 
+/**
+ * Reads one booking for its owner. A missing booking and a booking owned by
+ * somebody else both return 404 so ids cannot be probed.
+ */
+const getBookingForUser = async (
+  userId: string,
+  bookingId: string
+): Promise<BookingSummary> => {
+  if (!ObjectId.isValid(userId)) {
+    throw ApiError.validation("userId must be a valid id.");
+  }
+
+  if (!ObjectId.isValid(bookingId)) {
+    throw ApiError.notFound("Booking not found.");
+  }
+
+  const booking = await bookingCollection.findOne({
+    _id: new ObjectId(bookingId),
+    userId: new ObjectId(userId),
+  });
+
+  if (!booking) {
+    throw ApiError.notFound("Booking not found.");
+  }
+
+  return toSummary(booking);
+};
+
 export default {
   countForUser,
   createBooking,
+  getBookingForUser,
 };
