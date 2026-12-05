@@ -338,8 +338,9 @@ export default async function BookingPage({
                   </div>
 
                   <p className="mt-4 text-[12.5px] leading-[1.6] text-ink-muted">
-                    Seat selection and payment are not connected yet. For now,
-                    Book only checks that you are signed in.
+                    Seat selection and payment are not connected yet. Book saves
+                    your passenger details as an unpaid booking and shows the
+                    booking ID.
                   </p>
                 </aside>
               </div>
@@ -349,6 +350,8 @@ export default async function BookingPage({
           {train ? (
             <PassengerDetailsForm
               key={`passengers-${passengers}`}
+              trainId={train.id}
+              journeyDate={date}
               passengers={passengers}
               returnTo={returnTo}
             />
