@@ -420,6 +420,8 @@ Failure branches:
 | Duplicate payment | Same message; admin resolves offline |
 | Gateway unavailable | `502`; retry; hold continues |
 
+**Current build note.** `Payment Now` starts the interim SSLCOMMERZ sandbox session and the gateway returns to `/payment/success` or `/payment/cancel`. Neither page changes booking state: the success page only says the payment is being confirmed, and the cancel page keeps the booking unpaid and offers to resume payment while the hold is open.
+
 ---
 
 ## 9. UF-07 — View booking and ticket
