@@ -11,7 +11,7 @@ const paymentRouter = Router();
 paymentRouter.get("/", paymentController.getAllPayments);
 
 const getSSLCZ = () => {
-  const sslcz = new SSLCommerzPayment(
+  return new SSLCommerzPayment(
     process.env.SSL_COMMERZ_STORE_ID,
     process.env.SSL_COMMERZ_STORE_PASSWORD,
     process.env.SSL_COMMERZ_IS_LIVE === "true",
@@ -49,6 +49,7 @@ paymentRouter.post("/init", async (req, res) => {
     total_amount: booking.totalMinor / 100,
     currency: "BDT",
     tran_id: tranId,
+    value_a: id,
     success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
     fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/fail`,
     cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel`,
@@ -94,21 +95,100 @@ paymentRouter.post("/init", async (req, res) => {
 });
 
 paymentRouter.post("/success", async (req, res) => {
-  console.log("Payment success callback received:", req.body);
+  const failUrl = `${process.env.CLIENT_HOST_URL}/payment/fail`;
+  const { val_id } = (req.body ?? {}) as { val_id?: unknown };
 
-  const { tran_id, val_id } = req.body;
-  const validationData = {
-    val_id,
-  };
-
-  const validationResponse = await getSSLCZ().validate(validationData);
-  if (
-    validationResponse.status === "VALID" ||
-    validationResponse.status === "VALIDATED"
-  ) {
-    // payment status update
+  if (typeof val_id !== "string" || !val_id.trim()) {
+    res.redirect(failUrl);
+    return;
   }
-  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
+
+  // The redirect payload is untrusted; only SSLCOMMERZ's validation API can
+  // prove the payment. It echoes back the booking id sent as `value_a`.
+  let validation: {
+    status?: unknown;
+    amount?: unknown;
+    currency?: unknown;
+    value_a?: unknown;
+  } | null = null;
+
+  try {
+    validation = await getSSLCZ().validate({ val_id });
+  } catch {
+    validation = null;
+  }
+
+  const status = validation?.status;
+  const amount = validation?.amount;
+  const currency = validation?.currency;
+  const bookingId = validation?.value_a;
+
+  if (
+    (status !== "VALID" && status !== "VALIDATED") ||
+    typeof bookingId !== "string" ||
+    !ObjectId.isValid(bookingId)
+  ) {
+    res.redirect(failUrl);
+    return;
+  }
+
+  const booking = await bookingCollection.findOne({
+    _id: new ObjectId(bookingId),
+  });
+
+  if (!booking) {
+    res.redirect(failUrl);
+    return;
+  }
+
+  const amountMinor = Math.round(Number(amount) * 100);
+
+  if (amountMinor !== booking.totalMinor || currency !== booking.currency) {
+    res.redirect(failUrl);
+    return;
+  }
+
+  // TODO: flag late/duplicate payments once the payment record exists. For
+  // now a repeat callback is safe because only `pending_payment` is changed.
+  const now = new Date();
+
+  if (booking.status === "payment_confirmed") {
+    res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
+    return;
+  }
+
+  if (booking.status !== "pending_payment") {
+    res.redirect(failUrl);
+    return;
+  }
+
+  const result = await bookingCollection.updateOne(
+    { _id: booking._id, status: "pending_payment" },
+    {
+      $set: {
+        status: "payment_confirmed",
+        confirmedAt: now,
+        updatedAt: now,
+      },
+    },
+  );
+
+  if (result.modifiedCount === 1) {
+    res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
+    return;
+  }
+
+  // Another writer changed the booking between the read and the update.
+  const latest = await bookingCollection.findOne(
+    { _id: booking._id },
+    { projection: { status: 1 } },
+  );
+
+  res.redirect(
+    latest?.status === "payment_confirmed"
+      ? `${process.env.CLIENT_HOST_URL}/payment/success`
+      : failUrl,
+  );
 });
 
 paymentRouter.post("/fail", (req, res) => {

@@ -3,9 +3,9 @@ import { db } from "../../config/db.ts";
 
 export const BOOKING_STATUSES = [
   "pending_payment",
-  "confirmed",
-  "cancelled",
-  "expired",
+  "payment_confirmed",
+  "payment_cancelled",
+  "payment_expired",
 ] as const;
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
