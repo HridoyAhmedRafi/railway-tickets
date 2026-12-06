@@ -10,6 +10,14 @@ import { bookingCollection } from "../booking/booking.model.ts";
 const paymentRouter = Router();
 paymentRouter.get("/", paymentController.getAllPayments);
 
+const getSSLCZ = () => {
+  const sslcz = new SSLCommerzPayment(
+    process.env.SSL_COMMERZ_STORE_ID,
+    process.env.SSL_COMMERZ_STORE_PASSWORD,
+    process.env.SSL_COMMERZ_IS_LIVE === "true",
+  );
+};
+
 export default paymentRouter;
 
 paymentRouter.post("/init", async (req, res) => {
@@ -41,9 +49,9 @@ paymentRouter.post("/init", async (req, res) => {
     total_amount: booking.totalMinor / 100,
     currency: "BDT",
     tran_id: tranId,
-    success_url: "http://localhost:3000/payment/success",
-    fail_url: "http://localhost:3000/payment/fail",
-    cancel_url: "http://localhost:3000/payment/cancel",
+    success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
+    fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/fail`,
+    cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel`,
     ipn_url: "http://localhost:3030/ipn",
     shipping_method: "Courier",
     product_name: "Computer.",
@@ -67,23 +75,46 @@ paymentRouter.post("/init", async (req, res) => {
     ship_postcode: 1000,
     ship_country: "Bangladesh",
   };
-  const sslcz = new SSLCommerzPayment(
-    process.env.SSL_COMMERZ_STORE_ID,
-    process.env.SSL_COMMERZ_STORE_PASSWORD,
-    process.env.SSL_COMMERZ_IS_LIVE === "true",
-  );
 
-  sslcz.init(data).then((apiResponse) => {
-    // Redirect the user to payment gateway
-    let GatewayPageURL = apiResponse.GatewayPageURL;
-    res.send({
-      success: true,
-      bookingId: id,
-      tranId,
-      totalAmount: data.total_amount,
-      url: GatewayPageURL,
-      apiResponse: apiResponse,
+  getSSLCZ()
+    .init(data)
+    .then((apiResponse) => {
+      // Redirect the user to payment gateway
+      let GatewayPageURL = apiResponse.GatewayPageURL;
+      res.send({
+        success: true,
+        bookingId: id,
+        tranId,
+        totalAmount: data.total_amount,
+        url: GatewayPageURL,
+        apiResponse: apiResponse,
+      });
+      console.log("Redirecting to: ", GatewayPageURL);
     });
-    console.log("Redirecting to: ", GatewayPageURL);
-  });
+});
+
+paymentRouter.post("/success", async (req, res) => {
+  console.log("Payment success callback received:", req.body);
+
+  const { tran_id, val_id } = req.body;
+  const validationData = {
+    val_id,
+  };
+
+  const validationResponse = await getSSLCZ().validate(validationData);
+  if (
+    validationResponse.status === "VALID" ||
+    validationResponse.status === "VALIDATED"
+  ) {
+    // payment status update
+  }
+  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
+});
+
+paymentRouter.post("/fail", (req, res) => {
+  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/fail`);
+});
+
+paymentRouter.post("/cancel", (req, res) => {
+  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/cancel`);
 });

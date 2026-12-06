@@ -9,6 +9,8 @@ import { ApiError } from "./lib/api-error.ts";
 
 const app: Express = express();
 
+app.use(express.urlencoded({ extended: true }));
+
 app.use(express.json());
 app.use("/api/v1", router);
 
