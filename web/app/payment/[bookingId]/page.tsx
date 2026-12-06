@@ -423,7 +423,7 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
 
                     {payable ? (
                       <>
-                        <PaymentNowButton />
+                        <PaymentNowButton bookingId={booking.id} />
                         {holdDeadline ? (
                           <p className="mt-4 text-[12.5px] leading-[1.6] text-ink-muted">
                             Seats are held until {holdDeadline}. Complete

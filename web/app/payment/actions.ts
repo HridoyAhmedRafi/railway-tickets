@@ -15,6 +15,7 @@ type PaymentInitResult =
 
 type PaymentInitResponse = {
   success?: unknown
+  bookingId?: unknown
   url?: unknown
   apiResponse?: { failedreason?: unknown }
 }
@@ -23,7 +24,7 @@ type PaymentInitResponse = {
  * Starts the SSLCOMMERZ checkout through the API's interim `/payments/init`
  * endpoint. The browser never calls the gateway directly.
  */
-async function startPayment(): Promise<PaymentInitResult> {
+async function startPayment(bookingId: string): Promise<PaymentInitResult> {
   const session = await auth.api.getSession({ headers: await headers() })
 
   if (!session || toRole(session.user.role) !== "passenger") {
@@ -34,10 +35,23 @@ async function startPayment(): Promise<PaymentInitResult> {
     }
   }
 
+  const id = typeof bookingId === "string" ? bookingId.trim() : ""
+
+  if (!id) {
+    return {
+      ok: false,
+      message:
+        "The booking could not be identified. Reload the page and try again.",
+    }
+  }
+
   let response: Response
 
   try {
     response = await fetch(`${apiBaseUrl}/api/v1/payments/init`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ bookingId: id }),
       cache: "no-store",
     })
   } catch {

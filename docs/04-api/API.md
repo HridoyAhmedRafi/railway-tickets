@@ -507,7 +507,7 @@ Rules:
 - If `now >= paymentGraceUntil`, return `409 BOOKING_EXPIRED`.
 - Amount is server-side `totalMinor`.
 
-**Current build note.** The interim `GET /payments/init` endpoint (no booking id; hard-coded SSLCOMMERZ sandbox payload) returns `{ success, url, apiResponse }`. The payment page's `Payment Now` button calls it through a web server action and redirects the browser to the returned `url`. The gateway's hard-coded return URLs point to the web `/payment/success`, `/payment/fail`, and `/payment/cancel` pages; none of them changes booking state. Success only says confirmation is pending, while fail and cancel keep the booking unpaid and offer to resume payment while the hold is open. There is still no payment record, amount binding, idempotency, or IPN handling, so the target contract above is unchanged.
+**Current build note.** The interim `POST /payments/init` endpoint accepts `{ bookingId }` from the payment page's server action, requires it to be a non-empty string, and echoes it back. It does not load the booking or verify ownership yet: the SSLCOMMERZ sandbox payload is still hard-coded, and the response is `{ success, bookingId, url, apiResponse }`. The `Payment Now` button calls it through the web server action and redirects the browser to the returned `url`. The gateway's hard-coded return URLs point to the web `/payment/success`, `/payment/fail`, and `/payment/cancel` pages; none of them changes booking state. Success only says confirmation is pending, while fail and cancel keep the booking unpaid and offer to resume payment while the hold is open. There is still no payment record, amount binding, idempotency, or IPN handling, so the target contract above is unchanged.
 
 ### 4.6 Cancel booking
 

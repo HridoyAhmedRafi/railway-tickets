@@ -6,7 +6,7 @@ import { CreditCard, Info, Loader2 } from "lucide-react"
 import { startPayment } from "@/app/payment/actions"
 
 /** Starts the SSLCOMMERZ checkout through the server action. */
-function PaymentNowButton() {
+function PaymentNowButton({ bookingId }: { bookingId: string }) {
   const [pending, startTransition] = React.useTransition()
   const [error, setError] = React.useState<string | null>(null)
 
@@ -14,7 +14,7 @@ function PaymentNowButton() {
     setError(null)
 
     startTransition(async () => {
-      const result = await startPayment()
+      const result = await startPayment(bookingId)
 
       if (!result.ok) {
         setError(result.message)

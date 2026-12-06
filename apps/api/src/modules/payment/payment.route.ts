@@ -2,13 +2,24 @@ import { Router } from "express";
 import paymentController from "./payment.controller.ts";
 import SSLCommerzPayment from "sslcommerz-lts";
 import "dotenv/config";
+import { ApiError } from "../../lib/api-error.ts";
 
 const paymentRouter = Router();
 paymentRouter.get("/", paymentController.getAllPayments);
 
 export default paymentRouter;
 
-paymentRouter.get("/init", (req, res) => {
+paymentRouter.post("/init", (req, res) => {
+  const { bookingId } = (req.body ?? {}) as { bookingId?: unknown };
+
+  if (typeof bookingId !== "string" || !bookingId.trim()) {
+    throw ApiError.validation("bookingId is required.");
+  }
+
+  // TODO: load this booking, check ownership and status, and bind its real
+  // totalMinor to the gateway request. Until then the payload stays hard-coded.
+  console.log("Payment init requested for booking:", bookingId.trim());
+
   const data = {
     total_amount: 100,
     currency: "BDT",
@@ -50,6 +61,7 @@ paymentRouter.get("/init", (req, res) => {
     let GatewayPageURL = apiResponse.GatewayPageURL;
     res.send({
       success: true,
+      bookingId: bookingId.trim(),
       url: GatewayPageURL,
       apiResponse: apiResponse,
     });
