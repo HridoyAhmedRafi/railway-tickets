@@ -453,6 +453,8 @@ Access:
 - Staff lookup by PNR is audited.
 - A shared link is not supported.
 
+**Current build note.** The passenger console's My bookings page (`/dashboard/passenger/bookings`) lists every booking for the signed-in passenger, newest first, with the train, route, journey date, status (Unpaid, Confirmed, Cancelled, Expired), PNR, passengers, fare, and hold deadline. Unpaid bookings link back to the payment page. Booking detail, ticket, cancel, and PNR lookup routes are not built yet.
+
 ---
 
 ## 10. UF-08 — Cancel booking (no refund)

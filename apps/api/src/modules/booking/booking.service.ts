@@ -88,7 +88,9 @@ const parseJourneyDate = (value: unknown): string => {
   const date = text(value);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    throw ApiError.validation("journeyDate must be a date in YYYY-MM-DD format.");
+    throw ApiError.validation(
+      "journeyDate must be a date in YYYY-MM-DD format.",
+    );
   }
 
   const [year, month, day] = date.split("-").map(Number);
@@ -106,9 +108,13 @@ const parseJourneyDate = (value: unknown): string => {
 };
 
 const parsePassengers = (value: unknown): IBookingPassenger[] => {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PASSENGERS) {
+  if (
+    !Array.isArray(value) ||
+    value.length < 1 ||
+    value.length > MAX_PASSENGERS
+  ) {
     throw ApiError.validation(
-      `A booking must have between 1 and ${MAX_PASSENGERS} passengers.`
+      `A booking must have between 1 and ${MAX_PASSENGERS} passengers.`,
     );
   }
 
@@ -122,7 +128,7 @@ const parsePassengers = (value: unknown): IBookingPassenger[] => {
 
     if (name.length > 100) {
       throw ApiError.validation(
-        `passengers[${index}].name must be 100 characters or fewer.`
+        `passengers[${index}].name must be 100 characters or fewer.`,
       );
     }
 
@@ -130,7 +136,7 @@ const parsePassengers = (value: unknown): IBookingPassenger[] => {
 
     if (!Number.isInteger(age) || age < 1 || age > 120) {
       throw ApiError.validation(
-        `passengers[${index}].age must be a whole number from 1 to 120.`
+        `passengers[${index}].age must be a whole number from 1 to 120.`,
       );
     }
 
@@ -138,7 +144,7 @@ const parsePassengers = (value: unknown): IBookingPassenger[] => {
 
     if (!(GENDERS as readonly string[]).includes(gender)) {
       throw ApiError.validation(
-        `passengers[${index}].gender must be male, female, or other.`
+        `passengers[${index}].gender must be male, female, or other.`,
       );
     }
 
@@ -168,12 +174,12 @@ const instantAt = (date: string, time: string): Date | null => {
 const allocatePnr = async (): Promise<string> => {
   for (let attempt = 0; attempt < PNR_ATTEMPTS; attempt += 1) {
     const pnr = Array.from({ length: PNR_LENGTH }, () =>
-      PNR_ALPHABET.charAt(randomInt(PNR_ALPHABET.length))
+      PNR_ALPHABET.charAt(randomInt(PNR_ALPHABET.length)),
     ).join("");
 
     const clash = await bookingCollection.findOne(
       { pnr },
-      { projection: { _id: 1 } }
+      { projection: { _id: 1 } },
     );
 
     if (!clash) return pnr;
@@ -182,14 +188,14 @@ const allocatePnr = async (): Promise<string> => {
   throw new ApiError(
     500,
     "INTERNAL_ERROR",
-    "Could not allocate a booking reference."
+    "Could not allocate a booking reference.",
   );
 };
 
 /** One unpaid booking at most, while its 12-minute payment grace is open. */
 const findActiveHold = (
   userId: ObjectId,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): Promise<IBooking | null> =>
   bookingCollection.findOne({
     userId,
@@ -205,7 +211,7 @@ const loadPassengerActor = async (actor: BookingActor): Promise<ObjectId> => {
   const userId = new ObjectId(actor.userId);
   const user = await userCollection.findOne(
     { _id: userId },
-    { projection: { role: 1 } }
+    { projection: { role: 1 } },
   );
 
   if (!user) {
@@ -219,7 +225,7 @@ const loadPassengerActor = async (actor: BookingActor): Promise<ObjectId> => {
     throw new ApiError(
       403,
       "FORBIDDEN",
-      "Only passengers can create bookings."
+      "Only passengers can create bookings.",
     );
   }
 
@@ -228,7 +234,7 @@ const loadPassengerActor = async (actor: BookingActor): Promise<ObjectId> => {
 
 const createBooking = async (
   actor: BookingActor,
-  input: CreateBookingInput
+  input: CreateBookingInput,
 ): Promise<BookingSummary> => {
   const userId = await loadPassengerActor(actor);
 
@@ -266,7 +272,7 @@ const createBooking = async (
     throw new ApiError(
       409,
       "BOOKING_CLOSED",
-      `Booking closes ${BOOKING_CUTOFF_MINUTES} minutes before departure. Choose another train or journey date.`
+      `Booking closes ${BOOKING_CUTOFF_MINUTES} minutes before departure. Choose another train or journey date.`,
     );
   }
 
@@ -290,17 +296,17 @@ const createBooking = async (
     throw new ApiError(
       409,
       "ACTIVE_HOLD_EXISTS",
-      "You already have an active booking hold."
+      "You already have an active booking hold.",
     );
   }
 
   const passengerCount = passengers.length;
   const totalMinor = farePerPassengerMinor * passengerCount;
   const holdExpiresAt = new Date(
-    Math.min(now.getTime() + HOLD_MINUTES * 60_000, departureAt.getTime())
+    Math.min(now.getTime() + HOLD_MINUTES * 60_000, departureAt.getTime()),
   );
   const paymentGraceUntil = new Date(
-    Math.min(now.getTime() + GRACE_MINUTES * 60_000, departureAt.getTime())
+    Math.min(now.getTime() + GRACE_MINUTES * 60_000, departureAt.getTime()),
   );
 
   const doc: IBooking = {
@@ -347,9 +353,23 @@ const countForUser = async (userId: string): Promise<number> => {
   return bookingCollection.countDocuments({ userId: new ObjectId(userId) });
 };
 
+/** Every booking owned by one account, newest first. */
+const listForUser = async (userId: string): Promise<BookingSummary[]> => {
+  if (!ObjectId.isValid(userId)) {
+    throw ApiError.validation("userId must be a valid id.");
+  }
+
+  const bookings = await bookingCollection
+    .find({ userId: new ObjectId(userId) })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return bookings.map(toSummary);
+};
+
 /** The caller's current unpaid hold, or null when none is open. */
 const getActiveHoldForUser = async (
-  userId: string
+  userId: string,
 ): Promise<BookingSummary | null> => {
   if (!ObjectId.isValid(userId)) {
     throw ApiError.validation("userId must be a valid id.");
@@ -366,7 +386,7 @@ const getActiveHoldForUser = async (
  */
 const getBookingForUser = async (
   userId: string,
-  bookingId: string
+  bookingId: string,
 ): Promise<BookingSummary> => {
   if (!ObjectId.isValid(userId)) {
     throw ApiError.validation("userId must be a valid id.");
@@ -393,4 +413,5 @@ export default {
   createBooking,
   getActiveHoldForUser,
   getBookingForUser,
+  listForUser,
 };

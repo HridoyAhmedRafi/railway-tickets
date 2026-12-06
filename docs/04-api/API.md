@@ -440,6 +440,8 @@ Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, 
 }
 ```
 
+**Current build note.** The interim `GET /api/v1/bookings?userId=` returns every booking owned by that account as the same summary as `GET /bookings/{id}`, newest first. There is no `Authorization` header, cursor pagination, or status filter yet. The passenger console's My bookings page calls it through the web app and shows each booking's status, route, date, PNR, passengers, and fare; unpaid bookings link to the payment page.
+
 ### 4.3 Get booking
 
 `GET /bookings/{id}`

@@ -187,6 +187,13 @@ function getBooking(bookingId: string, userId: string): Promise<Booking> {
   ).then(toBooking)
 }
 
+/** All bookings owned by one account, newest first, via the bookings API. */
+function listMyBookings(userId: string): Promise<Booking[]> {
+  return apiRequest<ApiBooking[]>(
+    `/bookings?userId=${encodeURIComponent(userId)}`
+  ).then((bookings) => (Array.isArray(bookings) ? bookings.map(toBooking) : []))
+}
+
 /** The caller's current unpaid hold, or null when none is open. */
 function getActiveBooking(userId: string): Promise<Booking | null> {
   return apiRequest<ApiBooking | null>(
@@ -194,7 +201,13 @@ function getActiveBooking(userId: string): Promise<Booking | null> {
   ).then((booking) => (booking ? toBooking(booking) : null))
 }
 
-export { countMyBookings, createBooking, getActiveBooking, getBooking }
+export {
+  countMyBookings,
+  createBooking,
+  getActiveBooking,
+  getBooking,
+  listMyBookings,
+}
 export type {
   Booking,
   BookingActor,

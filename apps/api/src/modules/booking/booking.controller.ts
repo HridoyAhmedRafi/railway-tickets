@@ -38,7 +38,7 @@ const readActor = (body: unknown): BookingActor => {
     throw new ApiError(
       403,
       "FORBIDDEN",
-      "Only passengers can create bookings."
+      "Only passengers can create bookings.",
     );
   }
 
@@ -77,6 +77,17 @@ const getActiveBooking = async (req: Request, res: Response) => {
   res.send({ data: booking });
 };
 
+const listBookings = async (req: Request, res: Response) => {
+  const { userId } = req.query;
+
+  if (typeof userId !== "string") {
+    throw ApiError.validation("userId is required.");
+  }
+
+  const bookings = await bookingService.listForUser(userId);
+  res.send({ data: bookings });
+};
+
 const getBooking = async (req: Request, res: Response) => {
   const { userId } = req.query;
 
@@ -86,7 +97,7 @@ const getBooking = async (req: Request, res: Response) => {
 
   const booking = await bookingService.getBookingForUser(
     userId,
-    readString(req.params.id)
+    readString(req.params.id),
   );
   res.send({ data: booking });
 };
@@ -95,7 +106,7 @@ const createBooking = async (req: Request, res: Response) => {
   const actor = readActor(req.body);
   const booking = await bookingService.createBooking(
     actor,
-    readBookingInput(req.body)
+    readBookingInput(req.body),
   );
   res.status(201).send({ data: booking });
 };
@@ -103,6 +114,7 @@ const createBooking = async (req: Request, res: Response) => {
 export default {
   getBookingCount,
   getActiveBooking,
+  listBookings,
   getBooking,
   createBooking,
 };
