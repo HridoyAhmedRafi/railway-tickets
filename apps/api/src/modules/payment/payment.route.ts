@@ -1,29 +1,46 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { ObjectId } from "mongodb";
 import paymentController from "./payment.controller.ts";
 import SSLCommerzPayment from "sslcommerz-lts";
 import "dotenv/config";
 import { ApiError } from "../../lib/api-error.ts";
+import { bookingCollection } from "../booking/booking.model.ts";
 
 const paymentRouter = Router();
 paymentRouter.get("/", paymentController.getAllPayments);
 
 export default paymentRouter;
 
-paymentRouter.post("/init", (req, res) => {
+paymentRouter.post("/init", async (req, res) => {
   const { bookingId } = (req.body ?? {}) as { bookingId?: unknown };
 
   if (typeof bookingId !== "string" || !bookingId.trim()) {
     throw ApiError.validation("bookingId is required.");
   }
 
-  // TODO: load this booking, check ownership and status, and bind its real
-  // totalMinor to the gateway request. Until then the payload stays hard-coded.
-  console.log("Payment init requested for booking:", bookingId.trim());
+  const id = bookingId.trim();
+
+  if (!ObjectId.isValid(id)) {
+    throw ApiError.notFound("Booking not found.");
+  }
+
+  const booking = await bookingCollection.findOne({
+    _id: new ObjectId(id),
+  });
+
+  if (!booking) {
+    throw ApiError.notFound("Booking not found.");
+  }
+
+  // TODO: verify the caller owns this booking and that it is still payable.
+  // The amount is read from the stored booking, never from the client.
+  const tranId = `RTBS-${booking.trainId.toString().slice(-6)}-${Date.now().toString(36)}-${randomUUID().slice(0, 4)}`;
 
   const data = {
-    total_amount: 100,
+    total_amount: booking.totalMinor / 100,
     currency: "BDT",
-    tran_id: "REF123", // use unique tran_id for each api call
+    tran_id: tranId,
     success_url: "http://localhost:3000/payment/success",
     fail_url: "http://localhost:3000/payment/fail",
     cancel_url: "http://localhost:3000/payment/cancel",
@@ -61,7 +78,9 @@ paymentRouter.post("/init", (req, res) => {
     let GatewayPageURL = apiResponse.GatewayPageURL;
     res.send({
       success: true,
-      bookingId: bookingId.trim(),
+      bookingId: id,
+      tranId,
+      totalAmount: data.total_amount,
       url: GatewayPageURL,
       apiResponse: apiResponse,
     });
