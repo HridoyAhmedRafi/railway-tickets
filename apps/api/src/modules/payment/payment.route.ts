@@ -14,7 +14,7 @@ paymentRouter.get("/init", (req, res) => {
     currency: "BDT",
     tran_id: "REF123", // use unique tran_id for each api call
     success_url: "http://localhost:3000/payment/success",
-    fail_url: "http://localhost:3000/payment/cancel",
+    fail_url: "http://localhost:3000/payment/fail",
     cancel_url: "http://localhost:3000/payment/cancel",
     ipn_url: "http://localhost:3030/ipn",
     shipping_method: "Courier",

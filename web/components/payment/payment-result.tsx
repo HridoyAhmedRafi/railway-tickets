@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 
-/** Shared layout for the gateway return pages (success and cancel). */
+/** Shared layout for the gateway return pages (success, fail, and cancel). */
 function PaymentResult({
   icon,
   eyebrow,
