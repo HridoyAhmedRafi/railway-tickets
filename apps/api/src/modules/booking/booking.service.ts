@@ -39,6 +39,7 @@ export interface BookingSummary {
   id: string;
   pnr: string;
   status: BookingStatus;
+  trainId: string;
   train: { number: string; name: string };
   journey: {
     fromStation: string;
@@ -64,6 +65,7 @@ const toSummary = (doc: IBooking): BookingSummary => ({
   id: doc._id?.toString() ?? "",
   pnr: doc.pnr,
   status: doc.status,
+  trainId: doc.trainId.toString(),
   train: doc.train,
   journey: {
     fromStation: doc.journey.fromStation,
@@ -184,6 +186,17 @@ const allocatePnr = async (): Promise<string> => {
   );
 };
 
+/** One unpaid booking at most, while its 12-minute payment grace is open. */
+const findActiveHold = (
+  userId: ObjectId,
+  now: Date = new Date()
+): Promise<IBooking | null> =>
+  bookingCollection.findOne({
+    userId,
+    status: "pending_payment",
+    paymentGraceUntil: { $gt: now },
+  });
+
 const loadPassengerActor = async (actor: BookingActor): Promise<ObjectId> => {
   if (!ObjectId.isValid(actor.userId)) {
     throw ApiError.validation("actor.userId must be a valid id.");
@@ -271,14 +284,7 @@ const createBooking = async (
     throw ApiError.conflict("This train's fare is not in BDT.");
   }
 
-  const activeHold = await bookingCollection.findOne(
-    {
-      userId,
-      status: "pending_payment",
-      paymentGraceUntil: { $gt: now },
-    },
-    { projection: { _id: 1 } }
-  );
+  const activeHold = await findActiveHold(userId, now);
 
   if (activeHold) {
     throw new ApiError(
@@ -341,6 +347,19 @@ const countForUser = async (userId: string): Promise<number> => {
   return bookingCollection.countDocuments({ userId: new ObjectId(userId) });
 };
 
+/** The caller's current unpaid hold, or null when none is open. */
+const getActiveHoldForUser = async (
+  userId: string
+): Promise<BookingSummary | null> => {
+  if (!ObjectId.isValid(userId)) {
+    throw ApiError.validation("userId must be a valid id.");
+  }
+
+  const hold = await findActiveHold(new ObjectId(userId));
+
+  return hold ? toSummary(hold) : null;
+};
+
 /**
  * Reads one booking for its owner. A missing booking and a booking owned by
  * somebody else both return 404 so ids cannot be probed.
@@ -372,5 +391,6 @@ const getBookingForUser = async (
 export default {
   countForUser,
   createBooking,
+  getActiveHoldForUser,
   getBookingForUser,
 };

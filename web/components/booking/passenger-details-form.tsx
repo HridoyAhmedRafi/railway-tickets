@@ -188,6 +188,13 @@ function PassengerDetailsForm({
     setPending(false)
 
     if (!result.ok) {
+      // A second booking is blocked while an unpaid hold is open. Resume the
+      // existing booking instead of stranding the passenger on this form.
+      if (result.activeBookingId) {
+        router.replace(`/payment/${result.activeBookingId}`)
+        return
+      }
+
       setFormError(result.message)
       return
     }

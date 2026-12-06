@@ -120,7 +120,6 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
     }
   }
 
-  const payable = booking?.status === "pending_payment"
   const departureClock = booking
     ? formatDhakaClock(booking.journey.departureAt)
     : null
@@ -132,6 +131,8 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
       ? durationLabel(departureClock, arrivalClock)
       : null
   const paymentDeadline = booking?.paymentGraceUntil ?? booking?.holdExpiresAt
+  const expiredNow = booking?.paymentExpired ?? false
+  const payable = booking?.status === "pending_payment" && !expiredNow
   const holdDeadline =
     paymentDeadline && payable ? formatDhakaDateTime(paymentDeadline) : null
 
@@ -211,7 +212,9 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
                 Back to search results
               </Link>
               <span className="rounded-full bg-forest-800/8 px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-forest-800 uppercase">
-                {booking ? statusLabel(booking.status) : "Payment"}
+                {booking
+                  ? statusLabel(expiredNow ? "expired" : booking.status)
+                  : "Payment"}
               </span>
             </div>
 

@@ -66,6 +66,17 @@ const getBookingCount = async (req: Request, res: Response) => {
   res.send({ data: { count } });
 };
 
+const getActiveBooking = async (req: Request, res: Response) => {
+  const { userId } = req.query;
+
+  if (typeof userId !== "string") {
+    throw ApiError.validation("userId is required.");
+  }
+
+  const booking = await bookingService.getActiveHoldForUser(userId);
+  res.send({ data: booking });
+};
+
 const getBooking = async (req: Request, res: Response) => {
   const { userId } = req.query;
 
@@ -91,6 +102,7 @@ const createBooking = async (req: Request, res: Response) => {
 
 export default {
   getBookingCount,
+  getActiveBooking,
   getBooking,
   createBooking,
 };

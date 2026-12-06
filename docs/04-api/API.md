@@ -415,7 +415,7 @@ Rules:
 
 Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, `403 EMAIL_NOT_VERIFIED`.
 
-**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ actor, trainId, journeyDate, passengers }`. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations and accepts no payment. The web booking form calls it through a server action, using the Better Auth session as the actor, then redirects to `/payment/{id}`; the payment page reloads the booking through the interim `GET /bookings/{id}` below. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
+**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ actor, trainId, journeyDate, passengers }`. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations and accepts no payment. The web booking form calls it through a server action, using the Better Auth session as the actor, then redirects to `/payment/{id}`; the payment page reloads the booking through the interim `GET /bookings/{id}` below. When the passenger already holds an unpaid booking, the booking page links to that booking's payment page instead of showing the form, and a blocked submission (`409 ACTIVE_HOLD_EXISTS`) redirects there too. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
 
 ### 4.2 List my bookings
 
@@ -471,6 +471,8 @@ Owner or staff. Staff access requires `X-Audit-Reason` and is audited. Returns t
 ```
 
 **Current build note.** The interim `GET /api/v1/bookings/{id}?userId=` returns the same summary as `POST /bookings` for the booking's owner. A booking that does not exist or belongs to another account returns `404`, so ids cannot be probed. There is no `Authorization` header or payment summary yet.
+
+The interim `GET /api/v1/bookings/active?userId=` returns the caller's single open unpaid booking as the same summary, or `null` when none is open. It backs the booking page's "continue to payment" resume state; a booking is open while `status` is `pending_payment` and `paymentGraceUntil` is in the future.
 
 ### 4.4 Get booking by PNR
 

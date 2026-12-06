@@ -375,6 +375,8 @@ Failure branches:
 | Session expired | Redirect to login; preserve draft in session storage |
 | Network timeout | Retry with the same idempotency key; show “Checking…” |
 
+**Current build note.** The interim implementation stores the booking as `pending_payment` and redirects to `/payment/{id}` for review. When an open unpaid hold blocks a new booking (`409 ACTIVE_HOLD_EXISTS`), the passenger is sent to that hold's payment page; the booking page shows the same “Continue to payment” resume state before the form. Cancelling a hold is not implemented yet, so an open hold ends on its own at `paymentGraceUntil`.
+
 ---
 
 ## 8. UF-06 — Pay with SSLCOMMERZ

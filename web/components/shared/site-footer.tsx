@@ -94,9 +94,14 @@ function SiteFooter() {
         </div>
 
         <div className="border-t border-paper/10 py-6">
-          <p className="text-[13px] text-paper/60">
-            © 2026 RTBS. All rights reserved.
-          </p>
+          <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+            <p className="text-[13px] text-paper/60">
+              © 2026 RTBS. All rights reserved.
+            </p>
+            <p className="text-[13px] text-paper/60">
+              BUILD WITH BY <span className="font-bold text-white">HRIDOY</span>
+            </p>
+          </div>
         </div>
       </div>
     </footer>

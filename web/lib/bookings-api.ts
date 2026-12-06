@@ -42,6 +42,7 @@ type ApiBooking = {
   id?: unknown
   pnr?: unknown
   status?: unknown
+  trainId?: unknown
   train?: unknown
   journey?: unknown
   passengers?: unknown
@@ -73,6 +74,7 @@ type Booking = {
   id: string
   pnr: string
   status: string
+  trainId: string
   train: { number: string; name: string }
   journey: BookingJourney
   passengers: BookingPassenger[]
@@ -82,6 +84,7 @@ type Booking = {
   currency: string
   holdExpiresAt: string | null
   paymentGraceUntil: string | null
+  paymentExpired: boolean
   createdAt: string | null
 }
 
@@ -130,11 +133,22 @@ function toJourney(value: unknown): BookingJourney {
 
 function toBooking(booking: ApiBooking): Booking {
   const train = (booking.train ?? {}) as Record<string, unknown>
+  const status = text(booking.status, "pending_payment")
+  const paymentGraceUntil = dateOrNull(booking.paymentGraceUntil)
+  const holdExpiresAt = dateOrNull(booking.holdExpiresAt)
+  const paymentDeadline = paymentGraceUntil ?? holdExpiresAt
+  // Expiry is lazy: an unpaid booking past its grace is expired even if the
+  // stored status has not been rewritten yet.
+  const paymentExpired =
+    status === "pending_payment" &&
+    paymentDeadline !== null &&
+    new Date(paymentDeadline).getTime() <= Date.now()
 
   return {
     id: text(booking.id, ""),
     pnr: text(booking.pnr, ""),
-    status: text(booking.status, "pending_payment"),
+    status,
+    trainId: text(booking.trainId, ""),
     train: {
       number: text(train.number, "—"),
       name: text(train.name, "Unnamed train"),
@@ -145,8 +159,9 @@ function toBooking(booking: ApiBooking): Booking {
     passengerCount: number(booking.passengerCount),
     totalMinor: number(booking.totalMinor),
     currency: text(booking.currency, "BDT"),
-    holdExpiresAt: dateOrNull(booking.holdExpiresAt),
-    paymentGraceUntil: dateOrNull(booking.paymentGraceUntil),
+    holdExpiresAt,
+    paymentGraceUntil,
+    paymentExpired,
     createdAt: dateOrNull(booking.createdAt),
   }
 }
@@ -172,7 +187,14 @@ function getBooking(bookingId: string, userId: string): Promise<Booking> {
   ).then(toBooking)
 }
 
-export { countMyBookings, createBooking, getBooking }
+/** The caller's current unpaid hold, or null when none is open. */
+function getActiveBooking(userId: string): Promise<Booking | null> {
+  return apiRequest<ApiBooking | null>(
+    `/bookings/active?userId=${encodeURIComponent(userId)}`
+  ).then((booking) => (booking ? toBooking(booking) : null))
+}
+
+export { countMyBookings, createBooking, getActiveBooking, getBooking }
 export type {
   Booking,
   BookingActor,

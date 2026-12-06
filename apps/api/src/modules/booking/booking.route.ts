@@ -4,6 +4,7 @@ import bookingController from "./booking.controller.ts";
 const bookingRouter = Router();
 
 bookingRouter.get("/count", bookingController.getBookingCount);
+bookingRouter.get("/active", bookingController.getActiveBooking);
 bookingRouter.get("/:id", bookingController.getBooking);
 bookingRouter.post("/", bookingController.createBooking);
 

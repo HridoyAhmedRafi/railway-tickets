@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import {
@@ -15,6 +16,9 @@ import { PassengerDetailsForm } from "@/components/booking/passenger-details-for
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 import { ApiError } from "@/lib/api-client"
+import { auth } from "@/lib/auth"
+import { getActiveBooking, type Booking } from "@/lib/bookings-api"
+import { toRole } from "@/lib/roles"
 import { stationByCode } from "@/lib/stations"
 import {
   bdt,
@@ -128,6 +132,33 @@ export default async function BookingPage({
     date && train ? bookingClosed(date, train.departureTime) : false
   const cutoffLabel = cutoff ? formatDhakaDateTime(cutoff.toISOString()) : null
 
+  // One unpaid hold blocks a second booking. Detect it server-side so the
+  // passenger is offered their existing booking instead of a failing form.
+  let activeBooking: Booking | null = null
+
+  if (train && !closed) {
+    const session = await auth.api.getSession({ headers: await headers() })
+
+    if (session && toRole(session.user.role) === "passenger") {
+      try {
+        activeBooking = await getActiveBooking(session.user.id)
+      } catch {
+        activeBooking = null
+      }
+    }
+  }
+
+  const activeBookingDeadline =
+    activeBooking?.paymentGraceUntil ?? activeBooking?.holdExpiresAt ?? null
+  const activeBookingDeadlineLabel = activeBookingDeadline
+    ? formatDhakaDateTime(activeBookingDeadline)
+    : null
+  const activeBookingIsSameTrip = Boolean(
+    activeBooking &&
+    activeBooking.trainId === trainId &&
+    activeBooking.journey.serviceDate === date
+  )
+
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
@@ -195,7 +226,9 @@ export default async function BookingPage({
               {train
                 ? closed
                   ? "This train can no longer be booked for the selected date. Choose another train or journey date."
-                  : "Check the train, times, and fare, then add each passenger's details."
+                  : activeBooking
+                    ? "You already have an unpaid booking. Finish its payment before starting a new one."
+                    : "Check the train, times, and fare, then add each passenger's details."
                 : "This page holds the trip you picked from search. Use the link below to go back and choose a train."}
             </p>
           </div>
@@ -387,6 +420,101 @@ export default async function BookingPage({
                       </Link>
                       <Link href="/" className={secondaryActionClass}>
                         Back to home
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            ) : activeBooking ? (
+              <section
+                aria-labelledby="unpaid-booking-heading"
+                className="mt-5 rounded-2xl border border-forest-900/12 bg-paper p-5 shadow-[0_18px_44px_-38px_rgba(7,33,26,0.5)] sm:p-7"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-800 text-paper">
+                    <Clock className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2
+                      id="unpaid-booking-heading"
+                      className="font-heading text-[20px] font-semibold text-forest-900"
+                    >
+                      {activeBookingIsSameTrip
+                        ? "This trip is already booked and unpaid"
+                        : "You have an unpaid booking in progress"}
+                    </h2>
+                    <p className="mt-1.5 max-w-[62ch] text-[13.5px] leading-[1.65] text-ink-muted">
+                      One unpaid booking is allowed at a time. Continue to
+                      payment to finish it before starting another booking.
+                    </p>
+
+                    <dl className="mt-5 grid gap-x-8 gap-y-4 rounded-xl border border-forest-900/12 bg-paper-dim/30 p-4 sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <dt className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                          Train
+                        </dt>
+                        <dd className="mt-1 text-[14px] font-medium [overflow-wrap:anywhere] text-forest-900">
+                          {activeBooking.train.number}{" "}
+                          {activeBooking.train.name}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                          Trip
+                        </dt>
+                        <dd className="mt-1 text-[14px] font-medium [overflow-wrap:anywhere] text-forest-900">
+                          {activeBooking.journey.fromStation}{" "}
+                          <span aria-hidden="true">→</span>{" "}
+                          {activeBooking.journey.toStation}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                          Journey date
+                        </dt>
+                        <dd className="mt-1 text-[14px] font-medium text-forest-900">
+                          {activeBooking.journey.serviceDate
+                            ? formatJourneyDate(
+                                activeBooking.journey.serviceDate
+                              )
+                            : "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                          PNR
+                        </dt>
+                        <dd className="mt-1 font-mono text-[14px] font-semibold tracking-[0.08em] text-forest-900">
+                          {activeBooking.pnr || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                          Total
+                        </dt>
+                        <dd className="mt-1 text-[14px] font-medium text-forest-900 tabular-nums">
+                          {bdt(activeBooking.totalMinor)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                          Seats held until
+                        </dt>
+                        <dd className="mt-1 text-[14px] font-medium text-forest-900">
+                          {activeBookingDeadlineLabel ?? "—"}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <Link
+                        href={`/payment/${activeBooking.id}`}
+                        className={primaryActionClass}
+                      >
+                        Continue to payment
+                      </Link>
+                      <Link href={searchHref} className={secondaryActionClass}>
+                        Back to search results
                       </Link>
                     </div>
                   </div>
