@@ -53,7 +53,7 @@ paymentRouter.post("/init", async (req, res) => {
     success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
     fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/fail`,
     cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel`,
-    ipn_url: "http://localhost:3030/ipn",
+    ipn_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/ipn`,
     shipping_method: "Courier",
     product_name: "Computer.",
     product_category: "Electronic",
@@ -197,4 +197,8 @@ paymentRouter.post("/fail", (req, res) => {
 
 paymentRouter.post("/cancel", (req, res) => {
   res.redirect(`${process.env.CLIENT_HOST_URL}/payment/cancel`);
+});
+
+paymentRouter.post("/ipn", (req, res) => {
+  res.redirect(`${process.env.CLIENT_HOST_URL}/payment/ipn`);
 });
