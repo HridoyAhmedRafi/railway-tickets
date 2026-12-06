@@ -507,7 +507,7 @@ Rules:
 - If `now >= paymentGraceUntil`, return `409 BOOKING_EXPIRED`.
 - Amount is server-side `totalMinor`.
 
-**Current build note.** No payment-session endpoint is implemented. The payment page reviews the unpaid booking and its `Payment Now` button is a placeholder that says the gateway is not connected; it creates no payment record and takes no money.
+**Current build note.** The interim `GET /payments/init` endpoint (no booking id; hard-coded SSLCOMMERZ sandbox payload) returns `{ success, url, apiResponse }`. The payment page's `Payment Now` button calls it through a web server action and redirects the browser to the returned `url`. There is still no payment record, amount binding, idempotency, or IPN handling, so the target contract above is unchanged.
 
 ### 4.6 Cancel booking
 

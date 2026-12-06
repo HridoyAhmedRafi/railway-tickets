@@ -1,40 +1,62 @@
 "use client"
 
 import * as React from "react"
-import { CreditCard, Info } from "lucide-react"
+import { CreditCard, Info, Loader2 } from "lucide-react"
 
-/**
- * Placeholder checkout action. The booking and fare are real, but the
- * SSLCOMMERZ payment session is a later task, so this never takes money.
- */
+import { startPayment } from "@/app/payment/actions"
+
+/** Starts the SSLCOMMERZ checkout through the server action. */
 function PaymentNowButton() {
-  const [notice, setNotice] = React.useState(false)
+  const [pending, startTransition] = React.useTransition()
+  const [error, setError] = React.useState<string | null>(null)
+
+  function handleClick() {
+    setError(null)
+
+    startTransition(async () => {
+      const result = await startPayment()
+
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+
+      window.location.assign(result.url)
+    })
+  }
 
   return (
     <div className="mt-5">
       <button
         type="button"
-        onClick={() => setNotice(true)}
-        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-forest-800 px-5 text-[15px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
+        onClick={handleClick}
+        disabled={pending}
+        aria-busy={pending || undefined}
+        className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-forest-800 px-5 text-[15px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-75 motion-reduce:transition-none"
       >
-        <CreditCard className="size-4" aria-hidden="true" />
-        Payment Now
+        {pending ? (
+          <>
+            <Loader2
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            Opening payment…
+          </>
+        ) : (
+          <>
+            <CreditCard className="size-4" aria-hidden="true" />
+            Payment Now
+          </>
+        )}
       </button>
 
-      {notice ? (
+      {error ? (
         <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 flex items-start gap-2.5 rounded-lg border border-forest-900/15 bg-paper-dim/60 px-3.5 py-3 text-[13px] leading-[1.6] text-ink"
+          role="alert"
+          className="mt-4 flex items-start gap-2.5 rounded-lg border border-alert/30 bg-alert/5 px-3.5 py-3 text-[13px] leading-[1.6] font-medium text-alert"
         >
-          <Info
-            className="mt-0.5 size-4 shrink-0 text-forest-700"
-            aria-hidden="true"
-          />
-          <p>
-            Payment is not connected yet. Your booking stays unpaid and no money
-            has been taken.
-          </p>
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>{error}</p>
         </div>
       ) : null}
     </div>
