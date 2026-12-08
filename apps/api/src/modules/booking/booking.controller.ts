@@ -88,6 +88,13 @@ const listBookings = async (req: Request, res: Response) => {
   res.send({ data: bookings });
 };
 
+const listTrainBookings = async (req: Request, res: Response) => {
+  const bookings = await bookingService.listForTrain(
+    readString(req.params.trainId),
+  );
+  res.send({ data: bookings });
+};
+
 const getBooking = async (req: Request, res: Response) => {
   const { userId } = req.query;
 
@@ -115,6 +122,7 @@ export default {
   getBookingCount,
   getActiveBooking,
   listBookings,
+  listTrainBookings,
   getBooking,
   createBooking,
 };

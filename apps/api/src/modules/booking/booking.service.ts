@@ -367,6 +367,23 @@ const listForUser = async (userId: string): Promise<BookingSummary[]> => {
   return bookings.map(toSummary);
 };
 
+/**
+ * Every booking stored for one train, newest first. Reads the bookings
+ * collection only; the train and journey snapshots live on each booking.
+ */
+const listForTrain = async (trainId: string): Promise<BookingSummary[]> => {
+  if (!ObjectId.isValid(trainId)) {
+    throw ApiError.validation("trainId must be a valid id.");
+  }
+
+  const bookings = await bookingCollection
+    .find({ trainId: new ObjectId(trainId) })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return bookings.map(toSummary);
+};
+
 /** The caller's current unpaid hold, or null when none is open. */
 const getActiveHoldForUser = async (
   userId: string,
@@ -413,5 +430,6 @@ export default {
   createBooking,
   getActiveHoldForUser,
   getBookingForUser,
+  listForTrain,
   listForUser,
 };

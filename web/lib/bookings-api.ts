@@ -194,6 +194,13 @@ function listMyBookings(userId: string): Promise<Booking[]> {
   ).then((bookings) => (Array.isArray(bookings) ? bookings.map(toBooking) : []))
 }
 
+/** Every booking stored for one train, newest first, for the admin view. */
+function listTrainBookings(trainId: string): Promise<Booking[]> {
+  return apiRequest<ApiBooking[]>(
+    `/bookings/train/${encodeURIComponent(trainId)}`
+  ).then((bookings) => (Array.isArray(bookings) ? bookings.map(toBooking) : []))
+}
+
 /** The caller's current unpaid hold, or null when none is open. */
 function getActiveBooking(userId: string): Promise<Booking | null> {
   return apiRequest<ApiBooking | null>(
@@ -207,6 +214,7 @@ export {
   getActiveBooking,
   getBooking,
   listMyBookings,
+  listTrainBookings,
 }
 export type {
   Booking,

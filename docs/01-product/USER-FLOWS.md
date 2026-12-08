@@ -532,7 +532,7 @@ Failure branches:
 | Seat generation fails | Abort schedule creation; no partial seats |
 | Operator edits another operator's train | `403` |
 
-**Current build note.** The trains console lists trains with Add, View, Edit, and Delete. Admin rows also have a **Tickets** action that opens `/dashboard/admin/trains/{trainId}/tickets`; that page is an empty placeholder until the ticket view is built.
+**Current build note.** The trains console lists trains with Add, View, Edit, and Delete. Admin rows also have a **Tickets** action that opens `/dashboard/admin/trains/{trainId}/tickets`; that page loads the train's bookings from the interim `GET /bookings/train/{trainId}` and shows them in a table (PNR, passengers, journey, status, total, booked time). It reads the `bookings` collection only — no train or user aggregation.
 
 ---
 

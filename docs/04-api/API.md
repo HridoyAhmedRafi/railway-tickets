@@ -440,7 +440,7 @@ Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, 
 }
 ```
 
-**Current build note.** The interim `GET /api/v1/bookings?userId=` returns every booking owned by that account as the same summary as `GET /bookings/{id}`, newest first. There is no `Authorization` header, cursor pagination, or status filter yet. The passenger console's My bookings page calls it through the web app and shows each booking's status, route, date, PNR, passengers, and fare; unpaid bookings link to the payment page.
+**Current build note.** The interim `GET /api/v1/bookings?userId=` returns every booking owned by that account as the same summary as `GET /bookings/{id}`, newest first. There is no `Authorization` header, cursor pagination, or status filter yet. The passenger console's My bookings page calls it through the web app and shows each booking's status, route, date, PNR, passengers, and fare; unpaid bookings link to the payment page. A separate interim `GET /api/v1/bookings/train/{trainId}` returns every booking stored for one train from the `bookings` collection only (newest first, same summary), without reading the train or user collections; the admin train Tickets page renders it as a table. Staff authorization and the `X-Audit-Reason` requirement are still missing.
 
 ### 4.3 Get booking
 
