@@ -1,12 +1,14 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   Eye,
   Loader2,
   Pencil,
   Plus,
+  Ticket,
   TrainFront,
   Trash2,
 } from "lucide-react"
@@ -32,7 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { deleteTrain } from "@/app/dashboard/[role]/trains/actions"
-import type { Role } from "@/lib/roles"
+import { dashboardPath, type Role } from "@/lib/roles"
 import type { Train } from "@/lib/trains-api"
 
 type TrainsConsoleProps = {
@@ -268,6 +270,21 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                  {role === "admin" ? (
+                    <Button
+                      variant="outline"
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href={`${dashboardPath(role)}/trains/${train.id}/tickets`}
+                        />
+                      }
+                      className="h-9 gap-2 border-forest-900/20 px-3 text-[13px] font-semibold text-forest-900 hover:bg-forest-900/5"
+                    >
+                      <Ticket aria-hidden="true" />
+                      Tickets
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"

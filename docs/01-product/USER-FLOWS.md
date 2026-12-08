@@ -532,6 +532,8 @@ Failure branches:
 | Seat generation fails | Abort schedule creation; no partial seats |
 | Operator edits another operator's train | `403` |
 
+**Current build note.** The trains console lists trains with Add, View, Edit, and Delete. Admin rows also have a **Tickets** action that opens `/dashboard/admin/trains/{trainId}/tickets`; that page is an empty placeholder until the ticket view is built.
+
 ---
 
 ## 12. UF-10 — Cancel a schedule
