@@ -791,6 +791,8 @@ Demoting a staff member to `passenger` revokes their sessions immediately. The l
 - `occupiedSeatSegments = Σ (toSeq − fromSeq)` over confirmed bookings.
 - `loadFactor` is rounded to 4 decimals.
 
+**Current build note.** The admin and operator dashboards read an interim `GET /api/v1/stats/overview?createdByUserId=`. It aggregates in MongoDB instead of loading collections into the app: bookings are grouped by effective status and by Dhaka day for the last seven days, trains are summed by capacity, and users are counted by role (admin scope only). Passing `createdByUserId` scopes bookings, fleet, and revenue to that operator's trains. Response: `{ scope, totals: { bookings, confirmedBookings, confirmedPassengers, confirmedRevenueMinor, currency }, statusCounts, last7Days, fleet: { trains, capacity, confirmedSeats, utilizationPercent }, accounts? }`. Unpaid bookings past `paymentGraceUntil` are reported as `expired`, and `payment_confirmed`/`confirmed` are both reported as `confirmed` until the status naming is reconciled. Staff authorization is still missing.
+
 ### 6.8 Audit logs
 
 `GET /admin/audit-logs?actorId=&entityType=&entityId=&from=&to=`

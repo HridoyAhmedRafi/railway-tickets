@@ -1,8 +1,9 @@
 import Link from "next/link"
 import { headers } from "next/headers"
 import { notFound } from "next/navigation"
-import { ArrowRight, Search, Ticket, TrainFront, UserCog } from "lucide-react"
+import { ArrowRight, Search, Ticket, UserCog } from "lucide-react"
 
+import { MonitoringOverview } from "@/components/dashboard/monitoring-overview"
 import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { countMyBookings } from "@/lib/bookings-api"
@@ -12,8 +13,7 @@ import {
   roleLabel,
   type Role,
 } from "@/lib/roles"
-import { listCreatedTrains } from "@/lib/trains-api"
-import { listUsers } from "@/lib/users-api"
+import { getOverview, type Overview } from "@/lib/stats-api"
 
 const cardClass = "rounded-xl border border-forest-900/12 bg-paper p-5"
 const statValueClass =
@@ -25,9 +25,9 @@ const primaryLinkClass =
   "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-forest-800 px-4 text-[14px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
 
 const descriptions: Record<Role, string> = {
-  admin: "Platform overview, accounts, and access management.",
+  admin: "Platform monitoring for revenue, bookings, seats, and access.",
   train_operator:
-    "The trains you created, plus how much of their seating is booked.",
+    "Monitoring for the trains you created: bookings, revenue, and seat utilization.",
   passenger: "Your bookings and travel shortcuts.",
 }
 
@@ -35,24 +35,39 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback
 }
 
+function OverviewError({ message }: { message: string }) {
+  return (
+    <section
+      role="alert"
+      className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+    >
+      <p className="text-[14px] text-red-800">{message}</p>
+    </section>
+  )
+}
+
 async function AdminOverview({ base }: { base: string }) {
-  let users: Awaited<ReturnType<typeof listUsers>> = []
+  let overview: Overview | null = null
   let loadError: string | null = null
 
   try {
-    users = await listUsers()
+    overview = await getOverview()
   } catch (error) {
-    loadError = errorMessage(error, "Account counts are unavailable right now.")
+    loadError = errorMessage(
+      error,
+      "Platform metrics are unavailable right now."
+    )
   }
 
-  const counts: Record<Role, number> = {
+  if (!overview) {
+    return <OverviewError message={loadError ?? "Metrics are unavailable."} />
+  }
+
+  const accounts = overview.accounts ?? {
     passenger: 0,
     train_operator: 0,
     admin: 0,
-  }
-
-  for (const user of users) {
-    counts[user.role] += 1
+    total: 0,
   }
 
   const cards: { role: Role; label: string; hint: string }[] = [
@@ -75,6 +90,8 @@ async function AdminOverview({ base }: { base: string }) {
 
   return (
     <>
+      <MonitoringOverview overview={overview} base={base} />
+
       <section aria-labelledby="accounts-heading" className="mt-8">
         <div className="flex items-center justify-between gap-4">
           <h2
@@ -83,32 +100,21 @@ async function AdminOverview({ base }: { base: string }) {
           >
             Accounts
           </h2>
-          {loadError ? null : (
-            <p className="text-[13px] text-ink-muted">
-              {users.length} {users.length === 1 ? "account" : "accounts"} in
-              total
-            </p>
-          )}
+          <p className="text-[13px] text-ink-muted">
+            {accounts.total} {accounts.total === 1 ? "account" : "accounts"} in
+            total
+          </p>
         </div>
 
-        {loadError ? (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
-          >
-            <p className="text-[14px] text-red-800">{loadError}</p>
-          </div>
-        ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            {cards.map((card) => (
-              <div key={card.role} className={cardClass}>
-                <p className={statLabelClass}>{card.label}</p>
-                <p className={statValueClass}>{counts[card.role]}</p>
-                <p className={cardHintClass}>{card.hint}</p>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          {cards.map((card) => (
+            <div key={card.role} className={cardClass}>
+              <p className={statLabelClass}>{card.label}</p>
+              <p className={statValueClass}>{accounts[card.role]}</p>
+              <p className={cardHintClass}>{card.hint}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="manage-heading" className="mt-8">
@@ -167,135 +173,23 @@ async function OperatorOverview({
     )
   }
 
-  let trains: Awaited<ReturnType<typeof listCreatedTrains>> = []
+  let overview: Overview | null = null
   let loadError: string | null = null
 
   try {
-    trains = await listCreatedTrains(userId)
+    overview = await getOverview(userId)
   } catch (error) {
-    loadError = errorMessage(error, "Your fleet could not be loaded right now.")
+    loadError = errorMessage(
+      error,
+      "Your operator metrics could not be loaded right now."
+    )
   }
 
-  const seats = trains.reduce((total, train) => total + train.capacity, 0)
-  const booked = trains.reduce(
-    (total, train) => total + train.confirmedCount,
-    0
-  )
+  if (!overview) {
+    return <OverviewError message={loadError ?? "Metrics are unavailable."} />
+  }
 
-  return (
-    <>
-      <section aria-labelledby="fleet-heading" className="mt-8">
-        <div className="flex items-center justify-between gap-4">
-          <h2
-            id="fleet-heading"
-            className="font-heading text-[18px] font-semibold text-forest-900"
-          >
-            Your fleet
-          </h2>
-          <Link
-            href={`${base}/trains`}
-            className="text-[13.5px] font-semibold text-forest-800 underline decoration-saffron-500 underline-offset-2 hover:text-forest-900 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
-          >
-            View trains
-          </Link>
-        </div>
-
-        {loadError ? (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
-          >
-            <p className="text-[14px] text-red-800">{loadError}</p>
-          </div>
-        ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div className={cardClass}>
-              <p className={statLabelClass}>Trains created</p>
-              <p className={statValueClass}>{trains.length}</p>
-              <p className={cardHintClass}>
-                Only trains added from your operator account.
-              </p>
-            </div>
-            <div className={cardClass}>
-              <p className={statLabelClass}>Seats offered</p>
-              <p className={statValueClass}>{seats}</p>
-              <p className={cardHintClass}>
-                Total capacity across your trains.
-              </p>
-            </div>
-            <div className={cardClass}>
-              <p className={statLabelClass}>Confirmed seats</p>
-              <p className={statValueClass}>{booked}</p>
-              <p className={cardHintClass}>
-                Current confirmed bookings on your trains.
-              </p>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="train-list-heading" className="mt-8">
-        <h2
-          id="train-list-heading"
-          className="font-heading text-[18px] font-semibold text-forest-900"
-        >
-          Trains you created
-        </h2>
-
-        {loadError ? null : trains.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-10 text-center">
-            <TrainFront
-              className="mx-auto size-6 text-forest-700"
-              aria-hidden="true"
-            />
-            <p className="mt-3 text-[14.5px] font-semibold text-forest-900">
-              You have not added a train yet.
-            </p>
-            <p className="mx-auto mt-1 max-w-md text-[13.5px] leading-[1.55] text-ink-muted">
-              Add a train from the Trains page. The trains you create appear
-              here with their seating.
-            </p>
-            <Link
-              href={`${base}/trains`}
-              className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-forest-800 underline decoration-saffron-500 underline-offset-2 hover:text-forest-900 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none"
-            >
-              Add your first train
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-        ) : (
-          <ul className="mt-4 divide-y divide-forest-900/10 rounded-xl border border-forest-900/12 bg-paper">
-            {trains.map((train, index) => (
-              <li
-                key={train.id || `${train.number}-${index}`}
-                className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-forest-900">
-                    {train.name}{" "}
-                    <span className="font-medium text-ink-muted">
-                      {train.number}
-                    </span>
-                  </p>
-                  <p className="text-[13px] text-ink-muted">
-                    {train.origin} to {train.destination}
-                  </p>
-                </div>
-                <div className="text-[13px] text-ink-muted sm:text-right">
-                  <p className="font-semibold text-forest-900">
-                    {train.departureTime} departure
-                  </p>
-                  <p>
-                    {train.confirmedCount} of {train.capacity} seats booked
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
-  )
+  return <MonitoringOverview overview={overview} base={base} />
 }
 
 async function PassengerOverview({
