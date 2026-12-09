@@ -173,11 +173,13 @@ function SignUpForm() {
     return (
       <AuthSuccess
         title="Account created"
-        action={{ href: "/", label: "Search trains" }}
+        action={{ href: "/search", label: "Search trains" }}
+        secondaryAction={{ href: "/dashboard", label: "Go to dashboard" }}
       >
         Your passenger account for{" "}
         <span className="font-semibold text-ink">{values.email.trim()}</span> is
-        ready. You are signed in and can start booking.
+        ready. You are signed in — search a route to start booking, or open your
+        dashboard to see your bookings.
       </AuthSuccess>
     )
   }

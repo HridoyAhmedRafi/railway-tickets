@@ -20,11 +20,6 @@ import { useSession } from "@/lib/auth-client"
 import { dashboardPath, toRole } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
-const navItems = [
-  { href: "/", label: "Home" },
-  { href: "/bookings", label: "My bookings" },
-]
-
 const linkClass =
   "rounded-md px-3 py-3 text-[14.5px] font-medium transition-colors hover:text-forest-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper motion-reduce:transition-none"
 
@@ -58,6 +53,19 @@ function SiteHeader() {
   const panelId = "site-menu"
   const user = session?.user
   const dashboardHref = user ? dashboardPath(toRole(user.role)) : "/dashboard"
+  const navItems = [
+    { href: "/", label: "Home" },
+    {
+      // Signed-in accounts go straight to their own bookings list; guests
+      // sign in first and are returned to /bookings, which resolves their role.
+      href: user
+        ? `${dashboardHref}/bookings`
+        : isPending
+          ? "/bookings"
+          : "/login?redirect=/bookings",
+      label: "My bookings",
+    },
+  ]
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href)

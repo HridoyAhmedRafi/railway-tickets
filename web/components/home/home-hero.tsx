@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { Clock, ShieldCheck } from "lucide-react"
 
 import { TripSearchForm } from "@/components/home/trip-search-form"
@@ -52,6 +53,19 @@ function HomeHero() {
   return (
     <section aria-labelledby="hero-heading" className="bg-paper">
       <div className="relative overflow-hidden bg-panel pb-24 md:pb-28">
+        <div aria-hidden="true" className="absolute inset-0">
+          <Image
+            src="/images/hero-rail.jpg"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-panel/72" />
+          <div className="absolute inset-0 bg-gradient-to-r from-panel via-panel/70 to-panel/15" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-panel to-transparent" />
+        </div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_88%_-10%,rgba(226,163,58,0.12),transparent_60%)]"

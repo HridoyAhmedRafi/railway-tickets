@@ -228,6 +228,8 @@ Failure branches:
 | Token expired | Resend option |
 | Token reused | “This link has already been used. Log in or resend.” |
 
+**Current build note.** Sign-up creates the account and signs the passenger in immediately; email verification is not enforced in the interim build. The success screen offers **Search trains** (`/search`) and **Go to dashboard** (`/dashboard`, which resolves the role console) instead of dropping the passenger straight into search.
+
 ---
 
 ## 4. UF-02 — Log in / reset password
@@ -258,6 +260,8 @@ Failure branches:
 | Expired reset token | Request a new link |
 | Password reuse | Reject if it matches the current password |
 | Suspended account | “This account is suspended. Contact support.” |
+
+**Current build note.** A successful sign-in opens the account's own dashboard (`/dashboard/passenger`, `/dashboard/operator`, or `/dashboard/admin`). A valid `redirect` query parameter still wins, so returning to a booking or payment step is preserved. Signing out from the header, account menu, or console sidebar clears the session and navigates to `/register`.
 
 ---
 
@@ -292,6 +296,8 @@ Failure branches:
 | No trips | “No trains found. Try another date.” |
 | API error | Retry button; preserve inputs |
 | Sold out | Disable selection; suggest another date |
+
+**Current build note.** The public home page pairs the hero search form with a railway photograph and four landing sections: how it works, popular routes, why RTBS, and a closing call to action. The popular-route cards prefill `/search` with a corridor, today's Dhaka date, and one passenger. The header's **My bookings** link resolves to the signed-in account's own bookings page (`/dashboard/{role}/bookings`); guests are sent to sign in first and returned through `/bookings`.
 
 ---
 

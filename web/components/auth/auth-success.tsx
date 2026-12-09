@@ -4,13 +4,27 @@ import * as React from "react"
 import Link from "next/link"
 import { Check } from "lucide-react"
 
+type AuthAction = { href: string; label: string }
+
 type AuthSuccessProps = {
   title: string
-  action: { href: string; label: string }
+  action: AuthAction
+  secondaryAction?: AuthAction
   children: React.ReactNode
 }
 
-function AuthSuccess({ title, action, children }: AuthSuccessProps) {
+const primaryActionClass =
+  "inline-flex h-12 items-center justify-center rounded-xl bg-forest-800 px-5 text-[15px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
+
+const secondaryActionClass =
+  "inline-flex h-12 items-center justify-center rounded-xl border border-forest-900/20 px-5 text-[15px] font-semibold text-forest-900 transition-colors hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
+
+function AuthSuccess({
+  title,
+  action,
+  secondaryAction,
+  children,
+}: AuthSuccessProps) {
   const headingRef = React.useRef<HTMLHeadingElement>(null)
 
   React.useEffect(() => {
@@ -36,12 +50,16 @@ function AuthSuccess({ title, action, children }: AuthSuccessProps) {
         {children}
       </div>
 
-      <Link
-        href={action.href}
-        className="mt-7 inline-flex h-12 items-center justify-center rounded-xl bg-forest-800 px-5 text-[15px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
-      >
-        {action.label}
-      </Link>
+      <div className="mt-7 flex flex-wrap items-center gap-3">
+        <Link href={action.href} className={primaryActionClass}>
+          {action.label}
+        </Link>
+        {secondaryAction ? (
+          <Link href={secondaryAction.href} className={secondaryActionClass}>
+            {secondaryAction.label}
+          </Link>
+        ) : null}
+      </div>
     </div>
   )
 }

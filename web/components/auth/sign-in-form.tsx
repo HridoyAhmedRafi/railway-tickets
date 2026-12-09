@@ -10,13 +10,13 @@ import {
   PasswordField,
   TextField,
 } from "@/components/auth/auth-field"
-import { AuthSuccess } from "@/components/auth/auth-success"
 import { signIn } from "@/lib/auth-client"
+import { dashboardPath, toRole } from "@/lib/roles"
 
 type FieldName = "email" | "password"
 type Values = Record<FieldName, string>
 type Errors = Partial<Record<FieldName, string>>
-type Phase = "idle" | "loading" | "success"
+type Phase = "idle" | "loading"
 
 const fieldOrder: FieldName[] = ["email", "password"]
 
@@ -80,7 +80,7 @@ function SignInForm({ redirectTo }: { redirectTo?: string }) {
     setPhase("loading")
 
     try {
-      const { error } = await signIn.email({
+      const { data, error } = await signIn.email({
         email: values.email.trim(),
         password: values.password,
       })
@@ -116,25 +116,14 @@ function SignInForm({ redirectTo }: { redirectTo?: string }) {
         return
       }
 
-      setPhase("success")
+      // Every successful sign-in opens the account's own dashboard.
+      router.replace(dashboardPath(toRole(data?.user?.role)))
     } catch {
       setPhase("idle")
       setServerError(
         "Could not reach the server. Check your connection and try again."
       )
     }
-  }
-
-  if (phase === "success") {
-    return (
-      <AuthSuccess
-        title="Signed in"
-        action={{ href: "/", label: "Search trains" }}
-      >
-        Your passenger session is ready. Head back to search and pick up your
-        next journey.
-      </AuthSuccess>
-    )
   }
 
   return (

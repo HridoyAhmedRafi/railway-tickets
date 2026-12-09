@@ -24,7 +24,8 @@ function useSignOut() {
         setFailed(true)
         return false
       }
-      router.refresh()
+      // A signed-out visitor always lands on the create-account screen.
+      router.replace("/register")
       return true
     } catch {
       setFailed(true)
