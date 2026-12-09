@@ -29,7 +29,7 @@ const statusLabels: Record<string, string> = {
 const statusStyles: Record<string, string> = {
   pending_payment: "bg-saffron-500/15 text-forest-900",
   confirmed: "bg-forest-800/10 text-forest-800",
-  cancelled: "bg-red-50 text-red-800",
+  cancelled: "bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-200",
   expired: "bg-paper-dim text-ink-muted",
 }
 
@@ -103,9 +103,11 @@ export default async function TrainTicketsPage({
       {loadError ? (
         <div
           role="alert"
-          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
         >
-          <p className="text-[14px] text-red-800">{loadError}</p>
+          <p className="text-[14px] text-red-800 dark:text-red-200">
+            {loadError}
+          </p>
         </div>
       ) : bookings.length === 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-10 text-center">

@@ -4,7 +4,7 @@ import { TripSearchForm } from "@/components/home/trip-search-form"
 import { cn } from "@/lib/utils"
 
 const corridor = ["Dhaka", "Cumilla", "Feni", "Chattogram"]
-// 
+//
 function CorridorMotif() {
   return (
     <div
@@ -29,11 +29,11 @@ function CorridorMotif() {
                 className={cn(
                   "relative z-10 size-2.75 shrink-0 rounded-full border",
                   isTerminal
-                    ? "border-paper/70 bg-paper"
-                    : "border-paper/40 bg-forest-900"
+                    ? "border-on-panel/70 bg-on-panel"
+                    : "border-on-panel/40 bg-panel"
                 )}
               />
-              <span className="text-[13px] font-medium text-paper/60">
+              <span className="text-[13px] font-medium text-on-panel/60">
                 {name}
               </span>
             </li>
@@ -42,7 +42,7 @@ function CorridorMotif() {
       </ol>
       <span
         style={{ animationDelay: "120ms" }}
-        className="absolute top-2 bottom-2 left-1.25 w-px origin-top animate-hero-route bg-paper/20"
+        className="absolute top-2 bottom-2 left-1.25 w-px origin-top animate-hero-route bg-on-panel/20"
       />
     </div>
   )
@@ -51,7 +51,7 @@ function CorridorMotif() {
 function HomeHero() {
   return (
     <section aria-labelledby="hero-heading" className="bg-paper">
-      <div className="relative overflow-hidden bg-forest-900 pb-24 md:pb-28">
+      <div className="relative overflow-hidden bg-panel pb-24 md:pb-28">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_88%_-10%,rgba(226,163,58,0.12),transparent_60%)]"
@@ -60,13 +60,13 @@ function HomeHero() {
           <div>
             <h1
               id="hero-heading"
-              className="max-w-[13ch] animate-hero-settle font-heading text-[clamp(2.7rem,7vw,4.5rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-paper"
+              className="max-w-[13ch] animate-hero-settle font-heading text-[clamp(2.7rem,7vw,4.5rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-on-panel"
             >
               Your Journey Starts Here.
             </h1>
             <p
               style={{ animationDelay: "140ms" }}
-              className="mt-6 max-w-[46ch] animate-hero-rise text-[16.5px] leading-[1.65] text-paper/75 md:text-[17px]"
+              className="mt-6 max-w-[46ch] animate-hero-rise text-[16.5px] leading-[1.65] text-on-panel/75 md:text-[17px]"
             >
               Search trains across Bangladesh, choose your seats, and hold them
               for 10 minutes while you pay. One flat fare per passenger, with no
@@ -74,18 +74,18 @@ function HomeHero() {
             </p>
             <ul
               style={{ animationDelay: "140ms" }}
-              className="mt-8 flex animate-hero-rise flex-wrap items-center gap-x-6 gap-y-3 text-[13.5px] font-medium text-paper/70"
+              className="mt-8 flex animate-hero-rise flex-wrap items-center gap-x-6 gap-y-3 text-[13.5px] font-medium text-on-panel/70"
             >
               <li className="flex items-center gap-2">
                 <Clock
-                  className="size-4 shrink-0 text-paper/50"
+                  className="size-4 shrink-0 text-on-panel/50"
                   aria-hidden="true"
                 />
                 Seats held for 10 minutes
               </li>
               <li className="flex items-center gap-2">
                 <ShieldCheck
-                  className="size-4 shrink-0 text-paper/50"
+                  className="size-4 shrink-0 text-on-panel/50"
                   aria-hidden="true"
                 />
                 Secure payment with SSLCOMMERZ

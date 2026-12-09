@@ -74,9 +74,11 @@ export default async function UsersPage({
       {loadError ? (
         <div
           role="alert"
-          className="mt-6 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+          className="mt-6 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
         >
-          <p className="text-[14px] text-red-800">{loadError}</p>
+          <p className="text-[14px] text-red-800 dark:text-red-200">
+            {loadError}
+          </p>
         </div>
       ) : (
         <UsersTable

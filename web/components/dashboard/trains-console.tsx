@@ -209,9 +209,11 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
         {loadError ? (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+            className="mt-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
           >
-            <p className="text-[14px] text-red-800">{loadError}</p>
+            <p className="text-[14px] text-red-800 dark:text-red-200">
+              {loadError}
+            </p>
           </div>
         ) : trains.length === 0 ? (
           <div className="mt-5 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-10 text-center">
@@ -310,7 +312,7 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
                       setDeleteError(null)
                       setDeleteTarget(train)
                     }}
-                    className="h-9 gap-2 border-red-700/25 px-3 text-[13px] font-semibold text-red-800 hover:bg-red-50"
+                    className="h-9 gap-2 border-red-700/25 px-3 text-[13px] font-semibold text-red-800 hover:bg-red-50 dark:border-red-400/30 dark:text-red-200 dark:hover:bg-red-950/40"
                   >
                     <Trash2 aria-hidden="true" />
                     Delete
@@ -379,10 +381,7 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
                   label="Route"
                   value={`${viewTrain.origin} to ${viewTrain.destination}`}
                 />
-                <DetailRow
-                  label="Departure"
-                  value={viewTrain.departureTime}
-                />
+                <DetailRow label="Departure" value={viewTrain.departureTime} />
                 <DetailRow label="Arrival" value={viewTrain.arrivalTime} />
                 <DetailRow
                   label="Fare"
@@ -430,7 +429,9 @@ function TrainsConsole({ role, trains, loadError }: TrainsConsoleProps) {
           </AlertDialogHeader>
 
           {deleteError ? (
-            <p className="text-[13px] font-medium text-red-800">{deleteError}</p>
+            <p className="text-[13px] font-medium text-red-800 dark:text-red-200">
+              {deleteError}
+            </p>
           ) : null}
 
           <AlertDialogFooter className="border-forest-900/10 bg-paper-dim/60">

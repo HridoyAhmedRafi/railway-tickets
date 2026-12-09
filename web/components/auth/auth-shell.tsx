@@ -42,7 +42,7 @@ function AuthShell({
             perforated seam, paper counter. */}
         <div className="overflow-hidden rounded-[18px] border border-t-[3px] border-forest-900/10 border-t-saffron-500 bg-paper shadow-[0_28px_60px_-32px_rgba(7,33,26,0.55)]">
           <div className="grid lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1fr)]">
-            <aside className="relative overflow-hidden bg-forest-900 px-5 pt-6 pb-6 text-paper sm:px-8 sm:pt-8 sm:pb-9 lg:flex lg:flex-col lg:px-9 lg:py-10">
+            <aside className="relative overflow-hidden bg-panel px-5 pt-6 pb-6 text-on-panel sm:px-8 sm:pt-8 sm:pb-9 lg:flex lg:flex-col lg:px-9 lg:py-10">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_88%_-10%,rgba(226,163,58,0.14),transparent_60%)]"
@@ -57,22 +57,22 @@ function AuthShell({
                   />
                   Passenger account
                 </p>
-                <p className="mt-2.5 max-w-[20ch] font-heading text-[20px] leading-[1.1] font-semibold tracking-[-0.02em] text-paper sm:mt-3 sm:text-[26px] lg:max-w-[16ch] lg:text-[32px]">
+                <p className="mt-2.5 max-w-[20ch] font-heading text-[20px] leading-[1.1] font-semibold tracking-[-0.02em] text-on-panel sm:mt-3 sm:text-[26px] lg:max-w-[16ch] lg:text-[32px]">
                   {content.title}
                 </p>
-                <p className="mt-2.5 hidden max-w-[38ch] text-[13.5px] leading-[1.6] text-paper/70 sm:block lg:mt-3 lg:text-[14px]">
+                <p className="mt-2.5 hidden max-w-[38ch] text-[13.5px] leading-[1.6] text-on-panel/70 sm:block lg:mt-3 lg:text-[14px]">
                   {content.description}
                 </p>
               </div>
 
-              <ul className="relative mt-auto hidden gap-3.5 border-t border-paper/10 pt-6 lg:flex lg:flex-col">
+              <ul className="relative mt-auto hidden gap-3.5 border-t border-on-panel/10 pt-6 lg:flex lg:flex-col">
                 {trustPoints.map(({ icon: Icon, text }) => (
                   <li
                     key={text}
-                    className="flex items-start gap-2.5 text-[13px] leading-normal text-paper/65"
+                    className="flex items-start gap-2.5 text-[13px] leading-normal text-on-panel/65"
                   >
                     <Icon
-                      className="mt-0.5 size-4 shrink-0 text-paper/45"
+                      className="mt-0.5 size-4 shrink-0 text-on-panel/45"
                       aria-hidden="true"
                     />
                     {text}
@@ -80,9 +80,12 @@ function AuthShell({
                 ))}
               </ul>
 
-              <p className="relative mt-6 hidden items-center gap-2 border-t border-paper/10 pt-4 text-[11.5px] font-medium text-paper/60 lg:flex">
+              <p className="relative mt-6 hidden items-center gap-2 border-t border-on-panel/10 pt-4 text-[11.5px] font-medium text-on-panel/60 lg:flex">
                 Passenger account
-                <span aria-hidden="true" className="h-px flex-1 bg-paper/10" />
+                <span
+                  aria-hidden="true"
+                  className="h-px flex-1 bg-on-panel/10"
+                />
                 Bangladesh Railway
               </p>
             </aside>

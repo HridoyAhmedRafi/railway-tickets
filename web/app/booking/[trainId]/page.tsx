@@ -164,27 +164,27 @@ export default async function BookingPage({
       <SiteHeader />
 
       <main id="main" className="flex-1 scroll-mt-24 bg-paper">
-        <section className="bg-forest-900 pt-8 pb-28 sm:pt-10">
+        <section className="bg-panel pt-8 pb-28 sm:pt-10">
           <div className="mx-auto max-w-300 px-5 sm:px-6 lg:px-8">
             <nav
               aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-2 text-[13px] text-paper/55"
+              className="flex flex-wrap items-center gap-2 text-[13px] text-on-panel/55"
             >
               <Link
                 href="/"
-                className="rounded-sm underline decoration-paper/25 underline-offset-4 transition-colors hover:text-paper focus-visible:ring-2 focus-visible:ring-saffron-500 focus-visible:ring-offset-4 focus-visible:ring-offset-forest-900 focus-visible:outline-none motion-reduce:transition-none"
+                className="rounded-sm underline decoration-on-panel/25 underline-offset-4 transition-colors hover:text-on-panel focus-visible:ring-2 focus-visible:ring-saffron-500 focus-visible:ring-offset-4 focus-visible:ring-offset-panel focus-visible:outline-none motion-reduce:transition-none"
               >
                 Home
               </Link>
               <span aria-hidden="true">/</span>
               <Link
                 href={searchHref}
-                className="rounded-sm underline decoration-paper/25 underline-offset-4 transition-colors hover:text-paper focus-visible:ring-2 focus-visible:ring-saffron-500 focus-visible:ring-offset-4 focus-visible:ring-offset-forest-900 focus-visible:outline-none motion-reduce:transition-none"
+                className="rounded-sm underline decoration-on-panel/25 underline-offset-4 transition-colors hover:text-on-panel focus-visible:ring-2 focus-visible:ring-saffron-500 focus-visible:ring-offset-4 focus-visible:ring-offset-panel focus-visible:outline-none motion-reduce:transition-none"
               >
                 Search
               </Link>
               <span aria-hidden="true">/</span>
-              <span aria-current="page" className="text-paper/80">
+              <span aria-current="page" className="text-on-panel/80">
                 Booking
               </span>
             </nav>
@@ -193,7 +193,7 @@ export default async function BookingPage({
               Passenger booking
             </p>
 
-            <h1 className="mt-2 font-heading text-[clamp(2rem,5vw,3.2rem)] leading-[1.04] font-semibold tracking-[-0.03em] text-paper">
+            <h1 className="mt-2 font-heading text-[clamp(2rem,5vw,3.2rem)] leading-[1.04] font-semibold tracking-[-0.03em] text-on-panel">
               {train ? train.name : "Review your trip"}
             </h1>
 
@@ -204,25 +204,25 @@ export default async function BookingPage({
                 </span>
               ) : null}
               {route ? (
-                <span className="inline-flex items-center gap-2 rounded-full border border-paper/15 bg-paper/8 px-3 py-1.5 text-[13px] font-medium text-paper/75">
+                <span className="inline-flex items-center gap-2 rounded-full border border-on-panel/15 bg-on-panel/8 px-3 py-1.5 text-[13px] font-medium text-on-panel/75">
                   {route.from.name}
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                   {route.to.name}
                 </span>
               ) : null}
               {date ? (
-                <span className="inline-flex items-center gap-2 rounded-full border border-paper/15 bg-paper/8 px-3 py-1.5 text-[13px] font-medium text-paper/75">
+                <span className="inline-flex items-center gap-2 rounded-full border border-on-panel/15 bg-on-panel/8 px-3 py-1.5 text-[13px] font-medium text-on-panel/75">
                   <CalendarDays className="size-3.5" aria-hidden="true" />
                   {formatJourneyDate(date)}
                 </span>
               ) : null}
-              <span className="inline-flex items-center gap-2 rounded-full border border-paper/15 bg-paper/8 px-3 py-1.5 text-[13px] font-medium text-paper/75">
+              <span className="inline-flex items-center gap-2 rounded-full border border-on-panel/15 bg-on-panel/8 px-3 py-1.5 text-[13px] font-medium text-on-panel/75">
                 <Users className="size-3.5" aria-hidden="true" />
                 {passengersLabel(passengers)}
               </span>
             </div>
 
-            <p className="mt-5 max-w-[56ch] text-[15px] leading-[1.65] text-paper/65">
+            <p className="mt-5 max-w-[56ch] text-[15px] leading-[1.65] text-on-panel/65">
               {train
                 ? closed
                   ? "This train can no longer be booked for the selected date. Choose another train or journey date."

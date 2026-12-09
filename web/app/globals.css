@@ -47,23 +47,31 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* RTBS brand tokens — additive, independent of the light/dark theme so the
-   homepage renders the same palette in both modes. */
-@theme {
-    --color-forest-950: #07211a;
-    --color-forest-900: #0c2f25;
-    --color-forest-800: #113b2e;
-    --color-forest-700: #17513f;
-    --color-forest-600: #1f6a52;
-    --color-forest-100: #dce8e1;
-    --color-paper: #fbf9f3;
-    --color-paper-dim: #f3f0e7;
-    --color-ink: #11201a;
-    --color-ink-muted: #4c5f56;
-    --color-saffron-500: #e2a33a;
-    --color-saffron-600: #b5720a;
-    --color-alert: #8f2115;
+/* RTBS brand tokens. Each utility resolves through a CSS variable so the
+   palette can flip for dark mode without changing component class names. */
+@theme inline {
+    --color-forest-950: var(--rtbs-forest-950);
+    --color-forest-900: var(--rtbs-forest-900);
+    --color-forest-800: var(--rtbs-forest-800);
+    --color-forest-700: var(--rtbs-forest-700);
+    --color-forest-600: var(--rtbs-forest-600);
+    --color-forest-100: var(--rtbs-forest-100);
+    --color-paper: var(--rtbs-paper);
+    --color-paper-dim: var(--rtbs-paper-dim);
+    --color-ink: var(--rtbs-ink);
+    --color-ink-muted: var(--rtbs-ink-muted);
+    --color-saffron-500: var(--rtbs-saffron-500);
+    --color-saffron-600: var(--rtbs-saffron-600);
+    --color-alert: var(--rtbs-alert);
 
+    /* Inverted panels: the hero, console sidebar, footer, and page headers.
+       They stay dark-green with light copy in both themes. */
+    --color-panel: var(--rtbs-panel);
+    --color-panel-deep: var(--rtbs-panel-deep);
+    --color-on-panel: var(--rtbs-on-panel);
+}
+
+@theme {
     /* Hero entrance: a single page-load sequence that plots the route, then
        settles the copy and issues the search ticket. Transform and opacity
        only, so nothing reflows. */
@@ -126,6 +134,25 @@
 }
 
 :root {
+    color-scheme: light;
+
+    --rtbs-forest-950: #07211a;
+    --rtbs-forest-900: #0c2f25;
+    --rtbs-forest-800: #113b2e;
+    --rtbs-forest-700: #17513f;
+    --rtbs-forest-600: #1f6a52;
+    --rtbs-forest-100: #dce8e1;
+    --rtbs-paper: #fbf9f3;
+    --rtbs-paper-dim: #f3f0e7;
+    --rtbs-ink: #11201a;
+    --rtbs-ink-muted: #4c5f56;
+    --rtbs-saffron-500: #e2a33a;
+    --rtbs-saffron-600: #b5720a;
+    --rtbs-alert: #8f2115;
+    --rtbs-panel: #0c2f25;
+    --rtbs-panel-deep: #07211a;
+    --rtbs-on-panel: #fbf9f3;
+
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -161,6 +188,27 @@
 }
 
 .dark {
+    color-scheme: dark;
+
+    /* Dark palette: surfaces stay green-tinted, the forest ramp inverts so
+       text, borders, and tints keep their contrast, and panels stay dark. */
+    --rtbs-forest-950: #f1f7f3;
+    --rtbs-forest-900: #d9e8df;
+    --rtbs-forest-800: #a8d5c0;
+    --rtbs-forest-700: #83c0a6;
+    --rtbs-forest-600: #61a98c;
+    --rtbs-forest-100: #17362c;
+    --rtbs-paper: #0d1a15;
+    --rtbs-paper-dim: #08120f;
+    --rtbs-ink: #e9f1ec;
+    --rtbs-ink-muted: #9db1a7;
+    --rtbs-saffron-500: #e8b258;
+    --rtbs-saffron-600: #f2c97f;
+    --rtbs-alert: #f4a99d;
+    --rtbs-panel: #13291f;
+    --rtbs-panel-deep: #07110d;
+    --rtbs-on-panel: #eef5f0;
+
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -195,24 +243,24 @@
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+    * {
+        @apply border-border outline-ring/50;
     }
-  body {
-    @apply bg-background text-foreground;
+    body {
+        @apply bg-background text-foreground;
     }
-  html {
-    @apply font-sans;
+    html {
+        @apply font-sans;
     }
 }
 
 /* The hero entrance is decorative; reduced-motion users get the final state. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-hero-route,
-  .animate-hero-stop,
-  .animate-hero-rise,
-  .animate-hero-ticket,
-  .animate-hero-settle {
-    animation: none;
-  }
+    .animate-hero-route,
+    .animate-hero-stop,
+    .animate-hero-rise,
+    .animate-hero-ticket,
+    .animate-hero-settle {
+        animation: none;
+    }
 }

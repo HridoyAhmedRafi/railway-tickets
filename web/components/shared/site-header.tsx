@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 
 import { UserAvatar } from "@/components/shared/user-avatar"
+import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { UserMenu } from "@/components/shared/user-menu"
 import { useSignOut } from "@/hooks/use-sign-out"
 import { useSession } from "@/lib/auth-client"
@@ -46,8 +47,11 @@ const mobileAccountLinkClass =
 function SiteHeader() {
   const pathname = usePathname()
   const { data: session, isPending } = useSession()
-  const { signOutUser, pending: signingOut, failed: signOutFailed } =
-    useSignOut()
+  const {
+    signOutUser,
+    pending: signingOut,
+    failed: signOutFailed,
+  } = useSignOut()
   const [open, setOpen] = React.useState(false)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
@@ -139,6 +143,7 @@ function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-1.5 md:flex">
+          <ThemeToggle className="mr-1.5" />
           {isPending ? (
             <div
               aria-hidden="true"
@@ -208,10 +213,21 @@ function SiteHeader() {
             </Link>
           ))}
 
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-forest-900/10 pt-3">
+            <span className="text-[13px] font-medium text-ink-muted">
+              Theme
+            </span>
+            <ThemeToggle />
+          </div>
+
           {isPending ? null : user ? (
             <div className="mt-3 border-t border-forest-900/10 pt-3">
               <div className="flex items-center gap-3 px-1 pb-2">
-                <UserAvatar name={user.name} image={user.image} className="size-9" />
+                <UserAvatar
+                  name={user.name}
+                  image={user.image}
+                  className="size-9"
+                />
                 <div className="min-w-0">
                   <p className="truncate text-[15px] font-semibold text-forest-900">
                     {user.name}
@@ -258,7 +274,10 @@ function SiteHeader() {
               </button>
 
               {signOutFailed ? (
-                <p role="alert" className="px-1 pt-1 text-[13px] font-medium text-alert">
+                <p
+                  role="alert"
+                  className="px-1 pt-1 text-[13px] font-medium text-alert"
+                >
                   Couldn&apos;t sign out. Try again.
                 </p>
               ) : null}

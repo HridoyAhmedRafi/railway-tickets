@@ -667,6 +667,8 @@ Rules:
 - Mobile-first layouts; seat map horizontally scrollable with sticky coach labels.
 - Language: English-first; BDT formatting; Bengali localisation deferred.
 
+**Current build note.** The web app supports light, dark, and system themes. A three-way switch sits in the site header (desktop and mobile menu) and in the console sidebar, with `system` as the default so the app follows `prefers-color-scheme`. `next-themes` stores the choice under the `theme` key and puts a `dark` class on `<html>`; every brand colour in `app/globals.css` resolves through a CSS variable, so components carry no per-theme classes. Inverted surfaces (hero, page headers, console sidebar, footer) use the `panel`/`panel-deep`/`on-panel` tokens and stay dark green with light copy in both themes. The header also keeps the `D` keyboard shortcut for toggling light and dark.
+
 ---
 
 ## 18. Flow-to-rule traceability

@@ -40,7 +40,7 @@ const statusLabels: Record<string, string> = {
 const statusStyles: Record<string, string> = {
   pending_payment: "bg-saffron-500/15 text-forest-900",
   confirmed: "bg-forest-800/10 text-forest-800",
-  cancelled: "bg-red-50 text-red-800",
+  cancelled: "bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-200",
   expired: "bg-paper-dim text-ink-muted",
 }
 
@@ -317,12 +317,14 @@ export default async function MyBookingsPage({
       {loadError ? (
         <div
           role="alert"
-          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4"
+          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
         >
-          <p className="text-[14px] text-red-800">{loadError}</p>
+          <p className="text-[14px] text-red-800 dark:text-red-200">
+            {loadError}
+          </p>
           <Link
             href="/dashboard/passenger/bookings"
-            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-800 underline decoration-red-700/40 underline-offset-2 hover:text-red-900 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-red-50 focus-visible:outline-none"
+            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-800 underline decoration-red-700/40 underline-offset-2 hover:text-red-900 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-red-50 focus-visible:outline-none dark:text-red-200 dark:decoration-red-300/40 dark:hover:text-red-100 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-red-950"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             Try again
