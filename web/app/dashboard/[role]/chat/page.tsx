@@ -25,9 +25,9 @@ export default async function ChatPage({
           Chat
         </h1>
         <p className="mt-3 text-[15px] leading-[1.6] text-ink-muted">
-          Ask the RTBS assistant about trains, bookings, or your account. The
-          conversation stays in this preview until the assistant API is
-          connected.
+          Ask the RTBS assistant about trains, bookings, or your account.
+          Messages are sent to the API; assistant responses are not connected
+          yet.
         </p>
       </header>
 

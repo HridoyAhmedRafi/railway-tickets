@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { SendHorizontal, Sparkles } from "lucide-react"
+import { Loader2, SendHorizontal, Sparkles } from "lucide-react"
 
+import { sendChat } from "@/app/dashboard/[role]/chat/actions"
 import { cn } from "@/lib/utils"
 
 type ChatMessage = {
@@ -21,23 +22,40 @@ const welcomeMessage: ChatMessage = {
 function ChatPanel() {
   const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage])
   const [draft, setDraft] = useState("")
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" })
   }, [messages])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const content = draft.trim()
-    if (!content) return
+    if (!content || pending) return
 
-    setMessages((current) => [
-      ...current,
-      { id: crypto.randomUUID(), role: "user", content },
-    ])
-    setDraft("")
+    setPending(true)
+    setError(null)
+
+    try {
+      const result = await sendChat(content)
+
+      if (result.ok) {
+        setMessages((current) => [
+          ...current,
+          { id: crypto.randomUUID(), role: "user", content },
+        ])
+        setDraft("")
+      } else {
+        setError(result.message)
+      }
+    } catch {
+      setError("The message could not be sent. Try again.")
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -51,7 +69,7 @@ function ChatPanel() {
             RTBS Assistant
           </h2>
           <p className="text-[12px] text-ink-muted">
-            Preview · responses coming soon
+            Preview · messages are saved
           </p>
         </div>
       </div>
@@ -86,6 +104,15 @@ function ChatPanel() {
         <div ref={endRef} />
       </div>
 
+      {error ? (
+        <p
+          role="alert"
+          className="border-t border-forest-900/10 px-4 pt-3 text-[12.5px] font-medium text-alert"
+        >
+          {error}
+        </p>
+      ) : null}
+
       <form
         onSubmit={handleSubmit}
         className="flex items-center gap-2 border-t border-forest-900/10 bg-paper-dim/30 p-3"
@@ -99,15 +126,22 @@ function ChatPanel() {
           onChange={(event) => setDraft(event.target.value)}
           placeholder="Ask about trains, bookings, or your account"
           autoComplete="off"
-          className="h-11 min-w-0 flex-1 rounded-lg border border-forest-900/15 bg-paper px-3 text-[14px] text-ink placeholder:text-ink-muted focus-visible:border-forest-600 focus-visible:ring-2 focus-visible:ring-forest-600/30 focus-visible:outline-none"
+          disabled={pending}
+          className="h-11 min-w-0 flex-1 rounded-lg border border-forest-900/15 bg-paper px-3 text-[14px] text-ink placeholder:text-ink-muted focus-visible:border-forest-600 focus-visible:ring-2 focus-visible:ring-forest-600/30 focus-visible:outline-none disabled:opacity-60"
         />
         <button
           type="submit"
-          disabled={!draft.trim()}
+          disabled={!draft.trim() || pending}
           className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-forest-800 px-4 text-[13.5px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
         >
-          <SendHorizontal className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Send</span>
+          {pending ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <SendHorizontal className="size-4" aria-hidden="true" />
+          )}
+          <span className="hidden sm:inline">
+            {pending ? "Sending" : "Send"}
+          </span>
         </button>
       </form>
     </section>

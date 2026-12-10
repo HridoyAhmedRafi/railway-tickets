@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { GoogleGenAI } from "@google/genai";
+import chatController from "./chat.controller.ts";
 
 export const chatRouter = Router();
 
 const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY as string });
+
+chatRouter.post("/", chatController.createChat);
 
 chatRouter.get("/general", async (req, res) => {
   res.setHeader("Content-Type", "application/json");
