@@ -6,6 +6,7 @@ import SSLCommerzPayment from "sslcommerz-lts";
 import "dotenv/config";
 import { ApiError } from "../../lib/api-error.ts";
 import { bookingCollection } from "../booking/booking.model.ts";
+import { paymentCollection, type IPayment } from "./payment.model.ts";
 
 const paymentRouter = Router();
 paymentRouter.get("/", paymentController.getAllPayments);
@@ -77,21 +78,92 @@ paymentRouter.post("/init", async (req, res) => {
     ship_country: "Bangladesh",
   };
 
-  getSSLCZ()
-    .init(data)
-    .then((apiResponse) => {
-      // Redirect the user to payment gateway
-      let GatewayPageURL = apiResponse.GatewayPageURL;
-      res.send({
-        success: true,
-        bookingId: id,
-        tranId,
-        totalAmount: data.total_amount,
-        url: GatewayPageURL,
-        apiResponse: apiResponse,
-      });
-      console.log("Redirecting to: ", GatewayPageURL);
-    });
+  const now = new Date();
+
+  // Persist the attempt before calling the gateway so the transaction id is
+  // recorded even if the checkout never completes.
+  const payment: IPayment = {
+    bookingId: booking._id,
+    userId: booking.userId,
+    provider: "sslcommerz",
+    tranId,
+    providerPaymentId: null,
+    amountMinor: booking.totalMinor,
+    currency: booking.currency,
+    status: "initiated",
+    gatewayUrl: null,
+    validation: null,
+    failureReason: null,
+    flaggedReason: null,
+    adminNote: null,
+    paidAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await paymentCollection.insertOne(payment);
+
+  let apiResponse: { GatewayPageURL?: unknown };
+
+  try {
+    apiResponse = await getSSLCZ().init(data);
+  } catch (error) {
+    console.error("Payment gateway init failed:", error);
+    await paymentCollection.updateOne(
+      { tranId },
+      {
+        $set: {
+          status: "failed",
+          failureReason: "Could not reach the payment gateway.",
+          updatedAt: new Date(),
+        },
+      },
+    );
+
+    throw new ApiError(
+      502,
+      "PAYMENT_GATEWAY_ERROR",
+      "The payment gateway could not be reached. Try again.",
+    );
+  }
+
+  const gatewayUrl =
+    typeof apiResponse?.GatewayPageURL === "string"
+      ? apiResponse.GatewayPageURL
+      : null;
+
+  if (!gatewayUrl) {
+    await paymentCollection.updateOne(
+      { tranId },
+      {
+        $set: {
+          status: "failed",
+          failureReason: "The payment gateway did not return a checkout URL.",
+          updatedAt: new Date(),
+        },
+      },
+    );
+
+    throw new ApiError(
+      502,
+      "PAYMENT_GATEWAY_ERROR",
+      "The payment gateway could not start a checkout. Try again.",
+    );
+  }
+
+  await paymentCollection.updateOne(
+    { tranId },
+    { $set: { gatewayUrl, updatedAt: new Date() } },
+  );
+
+  res.send({
+    success: true,
+    bookingId: id,
+    tranId,
+    totalAmount: data.total_amount,
+    url: gatewayUrl,
+    apiResponse,
+  });
 });
 
 paymentRouter.post("/success", async (req, res) => {
@@ -110,6 +182,8 @@ paymentRouter.post("/success", async (req, res) => {
     amount?: unknown;
     currency?: unknown;
     value_a?: unknown;
+    tran_id?: unknown;
+    bank_tran_id?: unknown;
   } | null = null;
 
   try {
@@ -148,11 +222,49 @@ paymentRouter.post("/success", async (req, res) => {
     return;
   }
 
-  // TODO: flag late/duplicate payments once the payment record exists. For
-  // now a repeat callback is safe because only `pending_payment` is changed.
+  // TODO: flag late/duplicate payments. For now a repeat callback is safe
+  // because only `pending_payment` is changed and the payment update is
+  // idempotent on `tranId`.
   const now = new Date();
+  const tranId =
+    typeof validation?.tran_id === "string" && validation.tran_id.trim()
+      ? validation.tran_id.trim()
+      : null;
+  const providerPaymentId =
+    typeof validation?.bank_tran_id === "string" &&
+    validation.bank_tran_id.trim()
+      ? validation.bank_tran_id.trim()
+      : null;
+
+  const markPaymentPaid = async () => {
+    // `tran_id` is normally echoed by validation; fall back to the booking's
+    // latest initiated attempt when it is missing.
+    const paymentFilter = tranId
+      ? { tranId }
+      : { bookingId: booking._id, status: "initiated" as const };
+
+    await paymentCollection.updateOne(
+      paymentFilter,
+      {
+        $set: {
+          status: "paid",
+          providerPaymentId,
+          validation: {
+            valId: val_id,
+            status: String(status),
+            amount: String(amount),
+            currency: String(currency),
+            validatedAt: now,
+          },
+          paidAt: now,
+          updatedAt: now,
+        },
+      },
+    );
+  };
 
   if (booking.status === "payment_confirmed") {
+    await markPaymentPaid();
     res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
     return;
   }
@@ -174,6 +286,7 @@ paymentRouter.post("/success", async (req, res) => {
   );
 
   if (result.modifiedCount === 1) {
+    await markPaymentPaid();
     res.redirect(`${process.env.CLIENT_HOST_URL}/payment/success`);
     return;
   }
@@ -184,6 +297,10 @@ paymentRouter.post("/success", async (req, res) => {
     { projection: { status: 1 } },
   );
 
+  if (latest?.status === "payment_confirmed") {
+    await markPaymentPaid();
+  }
+
   res.redirect(
     latest?.status === "payment_confirmed"
       ? `${process.env.CLIENT_HOST_URL}/payment/success`
@@ -191,11 +308,43 @@ paymentRouter.post("/success", async (req, res) => {
   );
 });
 
-paymentRouter.post("/fail", (req, res) => {
+paymentRouter.post("/fail", async (req, res) => {
+  const { tran_id } = (req.body ?? {}) as { tran_id?: unknown };
+  const tranId = typeof tran_id === "string" ? tran_id.trim() : "";
+
+  if (tranId) {
+    await paymentCollection.updateOne(
+      { tranId, status: { $in: ["initiated", "pending"] } },
+      {
+        $set: {
+          status: "failed",
+          failureReason: "The payment failed at the gateway.",
+          updatedAt: new Date(),
+        },
+      },
+    );
+  }
+
   res.redirect(`${process.env.CLIENT_HOST_URL}/payment/fail`);
 });
 
-paymentRouter.post("/cancel", (req, res) => {
+paymentRouter.post("/cancel", async (req, res) => {
+  const { tran_id } = (req.body ?? {}) as { tran_id?: unknown };
+  const tranId = typeof tran_id === "string" ? tran_id.trim() : "";
+
+  if (tranId) {
+    await paymentCollection.updateOne(
+      { tranId, status: { $in: ["initiated", "pending"] } },
+      {
+        $set: {
+          status: "cancelled",
+          failureReason: null,
+          updatedAt: new Date(),
+        },
+      },
+    );
+  }
+
   res.redirect(`${process.env.CLIENT_HOST_URL}/payment/cancel`);
 });
 

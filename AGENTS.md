@@ -18,7 +18,7 @@ cd web && npm run lint && npm run typecheck
 cd apps/api && npm run typecheck
 ```
 
-- `web` lint/typecheck currently pass. `apps/api` typecheck currently fails on missing `sslcommerz-lts` declarations.
+- `web` lint/typecheck and `apps/api` typecheck currently pass. `apps/api` uses a local `sslcommerz-lts` declaration.
 - `apps/api` build is broken: `tsc -p tsconfig.build.json` points at a file that does not exist. `npm start` expects `dist/server.js`, which is never produced.
 - No tests exist. `apps/api` `npm test` is a stub; `web` has no test script. `packages/shared/`, `tests/`, and `apps/api/scripts/` are empty placeholders. No CI, hooks, migrations, or seed commands.
 - Booking, payment, and dashboard flows need both servers running; starting only `web` yields `API_UNAVAILABLE`.
@@ -37,7 +37,7 @@ cd apps/api && npm run typecheck
 - The API currently trusts the self-asserted `actor` body and `?userId=` query for authorization. That is prototype-only and violates the docs: do not call API mutations directly from the browser or treat these checks as security. Payment `/init` also has a TODO for ownership/payable checks.
 - Web is a client only: `web/lib/*-api.ts` wraps `apiRequest`. Keep fares, availability, roles, and status transitions in the API. Better Auth reading Mongo is the existing exception.
 - API success payloads are `{ data }`; `web/lib/api-client.ts` rejects anything else. API errors use `ApiError`.
-- Payment `/success` validates with SSLCOMMERZ and checks amount/currency server-side, then flips the booking to `payment_confirmed`. `/ipn` is a redirect stub and no payment record is written.
+- Payment `/init` persists an `initiated` payment keyed by `tranId`; `/success` validates with SSLCOMMERZ, checks amount/currency server-side, flips the booking to `payment_confirmed`, and marks the payment `paid`; `/fail` and `/cancel` mark it failed/cancelled. `/ipn` is a redirect stub.
 - No seat/segment inventory is implemented. Trains carry `capacity` and coach templates, but bookings do not allocate seats.
 
 ## Toolchain quirks

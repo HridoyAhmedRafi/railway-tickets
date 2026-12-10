@@ -17,7 +17,7 @@ const welcomeMessage: ChatMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hi! I can help with trains, bookings, and your RTBS account. What would you like to know?",
+    "Hi! I can help with trains, bookings, and your RTBS account — including your latest PNR or payment transaction ID. What would you like to know?",
 }
 
 function ChatPanel() {
@@ -38,6 +38,10 @@ function ChatPanel() {
     if (!content || pending) return
 
     const userMessageId = crypto.randomUUID()
+    const history = messages
+      .filter((message) => message.id !== "welcome")
+      .slice(-8)
+      .map(({ role, content }) => ({ role, content }))
 
     setMessages((current) => [
       ...current,
@@ -48,7 +52,7 @@ function ChatPanel() {
     setError(null)
 
     try {
-      const result = await sendChat(content)
+      const result = await sendChat(content, history)
 
       if (result.ok) {
         setMessages((current) => [
@@ -157,7 +161,7 @@ function ChatPanel() {
           id="chat-message"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Ask about trains, bookings, or your account"
+          placeholder="Ask about trains, bookings, or your latest payment"
           autoComplete="off"
           disabled={pending}
           className="h-11 min-w-0 flex-1 rounded-lg border border-forest-900/15 bg-paper px-3 text-[14px] text-ink placeholder:text-ink-muted focus-visible:border-forest-600 focus-visible:ring-2 focus-visible:ring-forest-600/30 focus-visible:outline-none disabled:opacity-60"
