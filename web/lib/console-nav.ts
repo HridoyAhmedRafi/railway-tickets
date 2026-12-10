@@ -5,6 +5,7 @@ import {
   CreditCard,
   LayoutDashboard,
   MapPin,
+  MessageCircle,
   Route as RouteIcon,
   ScrollText,
   Ticket,
@@ -45,6 +46,7 @@ const sections = {
     label: "Dashboard",
     icon: LayoutDashboard,
   },
+  chat: { segment: "chat", label: "Chat", icon: MessageCircle },
   users: { segment: "users", label: "Users", icon: Users },
   stations: { segment: "stations", label: "Stations", icon: MapPin },
   trains: { segment: "trains", label: "Trains", icon: TrainFront },
@@ -66,7 +68,7 @@ const navLayouts: Record<
   { label: string; sections: ConsoleSection[] }[]
 > = {
   admin: [
-    { label: "Overview", sections: [sections.dashboard] },
+    { label: "Overview", sections: [sections.dashboard, sections.chat] },
     { label: "Access", sections: [sections.users] },
     {
       label: "Catalog",
@@ -81,7 +83,7 @@ const navLayouts: Record<
     { label: "Insights", sections: [sections.reports, sections.audit] },
   ],
   train_operator: [
-    { label: "Overview", sections: [sections.dashboard] },
+    { label: "Overview", sections: [sections.dashboard, sections.chat] },
     {
       label: "Operations",
       sections: [
@@ -94,7 +96,7 @@ const navLayouts: Record<
     { label: "Insights", sections: [sections.reports] },
   ],
   passenger: [
-    { label: "Overview", sections: [sections.dashboard] },
+    { label: "Overview", sections: [sections.dashboard, sections.chat] },
     { label: "Travel", sections: [sections.myBookings] },
   ],
 }

@@ -1,0 +1,117 @@
+"use client"
+
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { SendHorizontal, Sparkles } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+
+type ChatMessage = {
+  id: string
+  role: "assistant" | "user"
+  content: string
+}
+
+const welcomeMessage: ChatMessage = {
+  id: "welcome",
+  role: "assistant",
+  content:
+    "Hi! I can help with trains, bookings, and your RTBS account. What would you like to know?",
+}
+
+function ChatPanel() {
+  const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage])
+  const [draft, setDraft] = useState("")
+  const endRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" })
+  }, [messages])
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const content = draft.trim()
+    if (!content) return
+
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "user", content },
+    ])
+    setDraft("")
+  }
+
+  return (
+    <section className="mt-8 overflow-hidden rounded-xl border border-forest-900/12 bg-paper">
+      <div className="flex items-center gap-3 border-b border-forest-900/10 px-4 py-3">
+        <span className="grid size-9 place-items-center rounded-lg bg-forest-800 text-paper">
+          <Sparkles className="size-4" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="font-heading text-[16px] font-semibold text-forest-900">
+            RTBS Assistant
+          </h2>
+          <p className="text-[12px] text-ink-muted">
+            Preview · responses coming soon
+          </p>
+        </div>
+      </div>
+
+      <div
+        role="log"
+        aria-live="polite"
+        aria-label="Chat messages"
+        className="flex h-[min(55vh,28rem)] flex-col gap-3 overflow-y-auto px-4 py-4"
+      >
+        {messages.map((message) => {
+          const isUser = message.role === "user"
+
+          return (
+            <div
+              key={message.id}
+              className={cn("flex", isUser ? "justify-end" : "justify-start")}
+            >
+              <p
+                className={cn(
+                  "max-w-[85%] rounded-xl px-3.5 py-2.5 text-[13.5px] leading-[1.55]",
+                  isUser
+                    ? "bg-forest-800 text-paper"
+                    : "border border-forest-900/12 bg-paper-dim/50 text-ink"
+                )}
+              >
+                {message.content}
+              </p>
+            </div>
+          )
+        })}
+        <div ref={endRef} />
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-center gap-2 border-t border-forest-900/10 bg-paper-dim/30 p-3"
+      >
+        <label htmlFor="chat-message" className="sr-only">
+          Message
+        </label>
+        <input
+          id="chat-message"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Ask about trains, bookings, or your account"
+          autoComplete="off"
+          className="h-11 min-w-0 flex-1 rounded-lg border border-forest-900/15 bg-paper px-3 text-[14px] text-ink placeholder:text-ink-muted focus-visible:border-forest-600 focus-visible:ring-2 focus-visible:ring-forest-600/30 focus-visible:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!draft.trim()}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-forest-800 px-4 text-[13.5px] font-semibold text-paper transition-colors hover:bg-forest-700 focus-visible:ring-2 focus-visible:ring-forest-700 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+        >
+          <SendHorizontal className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Send</span>
+        </button>
+      </form>
+    </section>
+  )
+}
+
+export { ChatPanel }
