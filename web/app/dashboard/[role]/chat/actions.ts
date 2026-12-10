@@ -6,7 +6,8 @@ import { ApiError } from "@/lib/api-client"
 import { auth } from "@/lib/auth"
 import { createChat } from "@/lib/chat-api"
 
-type SendChatResult = { ok: true } | { ok: false; message: string }
+type SendChatResult =
+  { ok: true; response: string } | { ok: false; message: string }
 
 /** Sends one chat message to the API after confirming the user is signed in. */
 async function sendChat(message: string): Promise<SendChatResult> {
@@ -23,8 +24,8 @@ async function sendChat(message: string): Promise<SendChatResult> {
   }
 
   try {
-    await createChat(text)
-    return { ok: true }
+    const chat = await createChat(text)
+    return { ok: true, response: chat.response }
   } catch (error) {
     if (error instanceof ApiError) {
       return {

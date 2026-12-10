@@ -3,6 +3,7 @@ import { apiRequest } from "@/lib/api-client"
 type Chat = {
   id: string
   message: string
+  response: string
   createdAt: string
 }
 

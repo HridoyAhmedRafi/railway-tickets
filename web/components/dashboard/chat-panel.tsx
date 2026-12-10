@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Loader2, SendHorizontal, Sparkles } from "lucide-react"
 
 import { sendChat } from "@/app/dashboard/[role]/chat/actions"
+import { ChatText } from "@/components/dashboard/chat-text"
 import { cn } from "@/lib/utils"
 
 type ChatMessage = {
@@ -28,7 +29,7 @@ function ChatPanel() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" })
-  }, [messages])
+  }, [messages, pending])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -36,6 +37,13 @@ function ChatPanel() {
     const content = draft.trim()
     if (!content || pending) return
 
+    const userMessageId = crypto.randomUUID()
+
+    setMessages((current) => [
+      ...current,
+      { id: userMessageId, role: "user", content },
+    ])
+    setDraft("")
     setPending(true)
     setError(null)
 
@@ -45,13 +53,24 @@ function ChatPanel() {
       if (result.ok) {
         setMessages((current) => [
           ...current,
-          { id: crypto.randomUUID(), role: "user", content },
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: result.response,
+          },
         ])
-        setDraft("")
       } else {
+        setMessages((current) =>
+          current.filter((message) => message.id !== userMessageId)
+        )
+        setDraft(content)
         setError(result.message)
       }
     } catch {
+      setMessages((current) =>
+        current.filter((message) => message.id !== userMessageId)
+      )
+      setDraft(content)
       setError("The message could not be sent. Try again.")
     } finally {
       setPending(false)
@@ -68,9 +87,7 @@ function ChatPanel() {
           <h2 className="font-heading text-[16px] font-semibold text-forest-900">
             RTBS Assistant
           </h2>
-          <p className="text-[12px] text-ink-muted">
-            Preview · messages are saved
-          </p>
+          <p className="text-[12px] text-ink-muted">AI assistant</p>
         </div>
       </div>
 
@@ -88,19 +105,35 @@ function ChatPanel() {
               key={message.id}
               className={cn("flex", isUser ? "justify-end" : "justify-start")}
             >
-              <p
+              <div
                 className={cn(
-                  "max-w-[85%] rounded-xl px-3.5 py-2.5 text-[13.5px] leading-[1.55]",
+                  "max-w-[85%] rounded-xl px-3.5 py-2.5 text-[13.5px] leading-[1.55] [overflow-wrap:anywhere]",
                   isUser
-                    ? "bg-forest-800 text-paper"
+                    ? "bg-forest-800 whitespace-pre-wrap text-paper"
                     : "border border-forest-900/12 bg-paper-dim/50 text-ink"
                 )}
               >
-                {message.content}
-              </p>
+                {isUser ? (
+                  message.content
+                ) : (
+                  <ChatText content={message.content} />
+                )}
+              </div>
             </div>
           )
         })}
+        {pending ? (
+          <div
+            role="status"
+            aria-label="Assistant is thinking"
+            className="flex justify-start"
+          >
+            <p className="inline-flex items-center gap-2 rounded-xl border border-forest-900/12 bg-paper-dim/50 px-3.5 py-2.5 text-[13px] font-medium text-ink-muted">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              Thinking…
+            </p>
+          </div>
+        ) : null}
         <div ref={endRef} />
       </div>
 
@@ -140,7 +173,7 @@ function ChatPanel() {
             <SendHorizontal className="size-4" aria-hidden="true" />
           )}
           <span className="hidden sm:inline">
-            {pending ? "Sending" : "Send"}
+            {pending ? "Thinking" : "Send"}
           </span>
         </button>
       </form>
