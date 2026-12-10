@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { ApiError } from "../../lib/api-error.ts";
 import { chatCollection, type IChat } from "./chat.model.ts";
+import { matchFaqs } from "./faq.ts";
 
 export interface ChatSummary {
   id: string;
@@ -21,6 +22,31 @@ const SYSTEM_INSTRUCTION = [
   "RTBS does not offer refunds: cancelling a booking only releases the seats.",
   "Be concise, and mention RTBS or railway help only when it is genuinely relevant to what was asked.",
 ].join(" ");
+
+const FAQ_RULES = [
+  "Some questions match an entry from the internal RTBS FAQ, which is listed below when it matches.",
+  "A matched FAQ entry is authoritative: answer from it in your own words, keep every fact it states, and never contradict it or add rules it does not contain.",
+  "If the question is only partly covered, answer the covered part from the FAQ and say plainly that you are not certain about the rest.",
+  "If no FAQ entry covers the question, do not invent a policy, fare, schedule, or refund rule; say you do not have that detail and point the user to the dashboard or support.",
+].join(" ");
+
+const buildSystemInstruction = (message: string): string => {
+  const faqs = matchFaqs(message);
+
+  if (faqs.length === 0) {
+    return [SYSTEM_INSTRUCTION, FAQ_RULES].join("\n\n");
+  }
+
+  const faqBlock = faqs
+    .map((faq) => `Q: ${faq.question}\nA: ${faq.answer}`)
+    .join("\n\n");
+
+  return [
+    SYSTEM_INSTRUCTION,
+    FAQ_RULES,
+    `Internal RTBS FAQ entries matched for this question:\n\n${faqBlock}`,
+  ].join("\n\n");
+};
 
 const toSummary = (chat: IChat): ChatSummary => ({
   id: chat._id?.toString() ?? "",
@@ -54,7 +80,7 @@ const generateReply = async (message: string): Promise<string> => {
         model,
         contents: message,
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
+          systemInstruction: buildSystemInstruction(message),
           maxOutputTokens: 600,
         },
       });
