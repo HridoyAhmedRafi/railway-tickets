@@ -29,6 +29,41 @@ const getSSLCZ = () => {
   );
 };
 
+/**
+ * `sslcommerz-lts` catches `node-fetch` failures and returns the `Error`
+ * instead of throwing, so a dead gateway must be checked before reading JSON.
+ */
+function isNetworkError(value: unknown): value is Error {
+  return value instanceof Error;
+}
+
+/** Safe, non-secret summary of a failed gateway response for logs/records. */
+function gatewayFailureReason(response: unknown): string | null {
+  if (!response || typeof response !== "object") return null;
+
+  const record = response as Record<string, unknown>;
+  const reason =
+    record.failedreason ??
+    record.failedReason ??
+    record.error ??
+    record.message;
+
+  if (typeof reason === "string" && reason.trim()) {
+    return reason.trim().slice(0, 300);
+  }
+
+  return typeof record.status === "string" ? `status ${record.status}` : null;
+}
+
+/** The hosted checkout URL, when the gateway accepted the request. */
+function gatewayUrlOf(response: unknown): string | null {
+  if (!response || typeof response !== "object") return null;
+
+  const url = (response as { GatewayPageURL?: unknown }).GatewayPageURL;
+
+  return typeof url === "string" && url.trim() ? url : null;
+}
+
 paymentRouter.post(
   "/init",
   requireActor,
@@ -145,7 +180,7 @@ paymentRouter.post(
 
     await paymentCollection.insertOne(payment);
 
-    let apiResponse: { GatewayPageURL?: unknown };
+    let apiResponse: unknown;
 
     try {
       apiResponse = await getSSLCZ().init(data);
@@ -169,18 +204,50 @@ paymentRouter.post(
       );
     }
 
-    const gatewayUrl =
-      typeof apiResponse?.GatewayPageURL === "string"
-        ? apiResponse.GatewayPageURL
-        : null;
+    // The SDK returns network errors instead of throwing them.
+    if (isNetworkError(apiResponse)) {
+      console.error("Payment gateway request failed:", apiResponse.message);
 
-    if (!gatewayUrl) {
       await paymentCollection.updateOne(
         { tranId },
         {
           $set: {
             status: "failed",
-            failureReason: "The payment gateway did not return a checkout URL.",
+            failureReason:
+              `Could not reach the payment gateway: ${apiResponse.message}`.slice(
+                0,
+                500,
+              ),
+            updatedAt: new Date(),
+          },
+        },
+      );
+
+      throw new ApiError(
+        502,
+        "PAYMENT_GATEWAY_UNREACHABLE",
+        "The payment gateway is unreachable right now. Please try again in a few minutes.",
+      );
+    }
+
+    const gatewayUrl = gatewayUrlOf(apiResponse);
+
+    if (!gatewayUrl) {
+      const reason = gatewayFailureReason(apiResponse);
+
+      console.error(
+        "Payment gateway returned no checkout URL:",
+        reason ?? "unrecognised response",
+      );
+
+      await paymentCollection.updateOne(
+        { tranId },
+        {
+          $set: {
+            status: "failed",
+            failureReason: reason
+              ? `Payment gateway rejected the checkout: ${reason}`
+              : "The payment gateway did not return a checkout URL.",
             updatedAt: new Date(),
           },
         },
@@ -286,24 +353,21 @@ paymentRouter.post("/success", async (req, res) => {
       ? { tranId }
       : { bookingId: booking._id, status: "initiated" as const };
 
-    await paymentCollection.updateOne(
-      paymentFilter,
-      {
-        $set: {
-          status: "paid",
-          providerPaymentId,
-          validation: {
-            valId: val_id,
-            status: String(status),
-            amount: String(amount),
-            currency: String(currency),
-            validatedAt: now,
-          },
-          paidAt: now,
-          updatedAt: now,
+    await paymentCollection.updateOne(paymentFilter, {
+      $set: {
+        status: "paid",
+        providerPaymentId,
+        validation: {
+          valId: val_id,
+          status: String(status),
+          amount: String(amount),
+          currency: String(currency),
+          validatedAt: now,
         },
+        paidAt: now,
+        updatedAt: now,
       },
-    );
+    });
   };
 
   if (booking.status === "payment_confirmed") {
