@@ -84,6 +84,20 @@ function text(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() ? value : fallback
 }
 
+// The API stores payment-prefixed statuses while the UI uses the documented
+// short names, so normalize them once here for every booking consumer.
+const statusAliases: Record<string, string> = {
+  payment_confirmed: "confirmed",
+  payment_cancelled: "cancelled",
+  payment_expired: "expired",
+}
+
+function toStatus(value: unknown): string {
+  const stored = text(value, "pending_payment")
+
+  return statusAliases[stored] ?? stored
+}
+
 function number(value: unknown): number {
   return Number(value) || 0
 }
@@ -125,7 +139,7 @@ function toJourney(value: unknown): BookingJourney {
 
 function toBooking(booking: ApiBooking): Booking {
   const train = (booking.train ?? {}) as Record<string, unknown>
-  const status = text(booking.status, "pending_payment")
+  const status = toStatus(booking.status)
   const paymentGraceUntil = dateOrNull(booking.paymentGraceUntil)
   const holdExpiresAt = dateOrNull(booking.holdExpiresAt)
   const paymentDeadline = paymentGraceUntil ?? holdExpiresAt
@@ -190,6 +204,16 @@ function listTrainBookings(trainId: string): Promise<Booking[]> {
   ).then((bookings) => (Array.isArray(bookings) ? bookings.map(toBooking) : []))
 }
 
+/**
+ * Every booking the signed-in staff account may see, newest first. Admins get
+ * the whole platform; operators get bookings on the trains they created.
+ */
+function listAllBookings(): Promise<Booking[]> {
+  return apiRequest<ApiBooking[]>("/bookings/all").then((bookings) =>
+    Array.isArray(bookings) ? bookings.map(toBooking) : []
+  )
+}
+
 /** The caller's current unpaid hold, or null when none is open. */
 function getActiveBooking(): Promise<Booking | null> {
   return apiRequest<ApiBooking | null>("/bookings/active").then((booking) =>
@@ -202,6 +226,7 @@ export {
   createBooking,
   getActiveBooking,
   getBooking,
+  listAllBookings,
   listMyBookings,
   listTrainBookings,
 }

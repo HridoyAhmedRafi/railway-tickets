@@ -12,11 +12,14 @@ import {
   Users,
 } from "lucide-react"
 
-import { ConsolePlaceholder } from "@/components/dashboard/console-placeholder"
 import { ApiError } from "@/lib/api-client"
 import { auth } from "@/lib/auth"
-import { listMyBookings, type Booking } from "@/lib/bookings-api"
-import { roleFromSegment } from "@/lib/roles"
+import {
+  listAllBookings,
+  listMyBookings,
+  type Booking,
+} from "@/lib/bookings-api"
+import { dashboardPath, roleFromSegment } from "@/lib/roles"
 import {
   bdt,
   durationLabel,
@@ -27,7 +30,7 @@ import {
 } from "@/lib/trip"
 
 export const metadata: Metadata = {
-  title: { absolute: "My bookings · RTBS Operations" },
+  title: { absolute: "Bookings · RTBS Operations" },
 }
 
 const statusLabels: Record<string, string> = {
@@ -265,6 +268,245 @@ function errorMessage(error: unknown): string {
     : "Your bookings could not be loaded right now."
 }
 
+const headCellClass =
+  "px-4 py-2.5 text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap uppercase"
+
+const summaryCards = [
+  { key: "total", label: "Total" },
+  { key: "confirmed", label: "Confirmed" },
+  { key: "pending_payment", label: "Unpaid" },
+  { key: "cancelled", label: "Cancelled" },
+  { key: "expired", label: "Expired" },
+] as const
+
+async function StaffBookings({ role }: { role: "admin" | "train_operator" }) {
+  const base = dashboardPath(role)
+  const isAdmin = role === "admin"
+
+  let bookings: Booking[] = []
+  let loadError: string | null = null
+
+  try {
+    bookings = await listAllBookings()
+  } catch (error) {
+    loadError =
+      error instanceof ApiError
+        ? error.message
+        : "The bookings could not be loaded right now."
+  }
+
+  const counts: Record<string, number> = { total: bookings.length }
+
+  for (const booking of bookings) {
+    const key = statusKey(booking)
+    counts[key] = (counts[key] ?? 0) + 1
+  }
+
+  return (
+    <div>
+      <header className="max-w-2xl">
+        <p className="text-[12px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
+          {isAdmin ? "Admin console" : "Operator console"}
+        </p>
+        <h1 className="mt-2 font-heading text-[clamp(1.75rem,3vw,2.25rem)] leading-[1.1] font-semibold tracking-[-0.02em] text-forest-900">
+          Bookings
+        </h1>
+        <p className="mt-3 text-[15px] leading-[1.6] text-ink-muted">
+          {isAdmin
+            ? "Every booking on the platform, newest first, across all trains and passengers."
+            : "Every booking on the trains tied to your operator account, newest first."}
+        </p>
+      </header>
+
+      {loadError ? (
+        <div
+          role="alert"
+          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
+        >
+          <p className="text-[14px] text-red-800 dark:text-red-200">
+            {loadError}
+          </p>
+          <Link
+            href={`${base}/bookings`}
+            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-800 underline decoration-red-700/40 underline-offset-2 hover:text-red-900 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-red-50 focus-visible:outline-none dark:text-red-200 dark:decoration-red-300/40 dark:hover:text-red-100 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-red-950"
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Try again
+          </Link>
+        </div>
+      ) : bookings.length === 0 ? (
+        <div className="mt-8 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-12 text-center">
+          <Ticket
+            className="mx-auto size-6 text-forest-700"
+            aria-hidden="true"
+          />
+          <p className="mt-3 text-[14.5px] font-semibold text-forest-900">
+            No bookings yet
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-[13.5px] leading-[1.55] text-ink-muted">
+            {isAdmin
+              ? "Passenger bookings will appear here as soon as they are created."
+              : "Bookings will appear here once passengers book a train you operate."}
+          </p>
+          <Link href={`${base}/trains`} className={`mt-5 ${primaryLinkClass}`}>
+            <TrainFront className="size-4" aria-hidden="true" />
+            View trains
+          </Link>
+        </div>
+      ) : (
+        <>
+          <dl className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {summaryCards.map((card) => (
+              <div
+                key={card.key}
+                className="rounded-lg border border-forest-900/12 bg-paper px-3.5 py-2.5"
+              >
+                <dt className="text-[10.5px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
+                  {card.label}
+                </dt>
+                <dd className="mt-0.5 font-heading text-[20px] leading-none font-semibold text-forest-900 tabular-nums">
+                  {counts[card.key] ?? 0}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <section aria-labelledby="staff-bookings-heading" className="mt-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2
+                id="staff-bookings-heading"
+                className="font-heading text-[18px] font-semibold text-forest-900"
+              >
+                All bookings
+              </h2>
+              <p className="text-[13px] font-medium text-ink-muted">
+                {bookings.length}{" "}
+                {bookings.length === 1 ? "booking" : "bookings"}
+              </p>
+            </div>
+
+            <div className="mt-3 overflow-x-auto rounded-xl border border-forest-900/12 bg-paper">
+              <table className="w-full min-w-[940px] text-left">
+                <thead>
+                  <tr className="border-b border-forest-900/10 bg-paper-dim/50 text-ink-muted">
+                    <th scope="col" className={headCellClass}>
+                      PNR
+                    </th>
+                    <th scope="col" className={headCellClass}>
+                      Train
+                    </th>
+                    <th scope="col" className={headCellClass}>
+                      Journey
+                    </th>
+                    <th scope="col" className={headCellClass}>
+                      Passengers
+                    </th>
+                    <th scope="col" className={headCellClass}>
+                      Status
+                    </th>
+                    <th scope="col" className={`${headCellClass} text-right`}>
+                      Total
+                    </th>
+                    <th scope="col" className={headCellClass}>
+                      Booked
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-forest-900/10">
+                  {bookings.map((booking) => {
+                    const status = statusKey(booking)
+
+                    return (
+                      <tr key={booking.id || booking.pnr} className="align-top">
+                        <td className="px-4 py-3">
+                          <span className="font-mono text-[12.5px] font-semibold tracking-[0.08em] text-forest-900">
+                            {booking.pnr || "—"}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <p className="text-[12.5px] font-semibold text-forest-900">
+                            {booking.train.name}
+                          </p>
+                          <p className="mt-0.5 font-mono text-[11.5px] tracking-[0.06em] text-ink-muted">
+                            {booking.train.number}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <p className="text-[12.5px] font-medium text-forest-900">
+                            {booking.journey.serviceDate
+                              ? formatJourneyDate(booking.journey.serviceDate)
+                              : "—"}
+                          </p>
+                          <p className="mt-0.5 text-[12px] whitespace-nowrap text-ink-muted">
+                            {booking.journey.fromStation} →{" "}
+                            {booking.journey.toStation}
+                          </p>
+                          <p className="mt-0.5 text-[12px] whitespace-nowrap text-ink-muted tabular-nums">
+                            {formatDhakaClock(booking.journey.departureAt) ??
+                              "—"}
+                            {"–"}
+                            {formatDhakaClock(booking.journey.arrivalAt) ?? "—"}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <p className="text-[12.5px] font-semibold text-forest-900">
+                            {passengersLabel(booking.passengerCount)}
+                          </p>
+                          <ul className="mt-1 space-y-0.5 text-[12px] text-ink-muted">
+                            {booking.passengers.map((passenger, index) => (
+                              <li
+                                key={passenger.passengerId || index}
+                                className="whitespace-nowrap"
+                              >
+                                {passenger.name} · {passenger.age} ·{" "}
+                                {genderLabels[passenger.gender]}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.1em] uppercase ${
+                              statusStyles[status] ?? statusStyles.expired
+                            }`}
+                          >
+                            {statusLabels[status] ?? status}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3 text-right">
+                          <p className="font-heading text-[15px] font-semibold text-forest-900 tabular-nums">
+                            {bdt(booking.totalMinor)}
+                          </p>
+                          <p className="mt-0.5 text-[11.5px] whitespace-nowrap text-ink-muted tabular-nums">
+                            {bdt(booking.farePerPassengerMinor)} ×{" "}
+                            {booking.passengerCount}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3 text-[12px] whitespace-nowrap text-ink-muted">
+                          {booking.createdAt
+                            ? (formatDhakaDateTime(booking.createdAt) ?? "—")
+                            : "—"}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default async function MyBookingsPage({
   params,
 }: PageProps<"/dashboard/[role]/bookings">) {
@@ -273,10 +515,10 @@ export default async function MyBookingsPage({
 
   if (!role) notFound()
 
-  // The console nav links staff to the operations bookings section, which is
-  // not built yet; only passengers have their own booking list.
+  // Staff consoles list every booking they are allowed to see; passengers get
+  // their own booking history below.
   if (role !== "passenger") {
-    return <ConsolePlaceholder role={role} label="Bookings" />
+    return <StaffBookings role={role} />
   }
 
   const session = await auth.api.getSession({ headers: await headers() })

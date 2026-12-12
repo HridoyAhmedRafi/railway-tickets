@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { ApiError } from "../../lib/api-error.ts";
 import type { Actor } from "../../lib/actor.ts";
 import { trainCollection } from "../train/train.model.ts";
@@ -405,6 +405,52 @@ const listForTrain = async (
   return bookings.map(toSummary);
 };
 
+/**
+ * Every booking an admin or operator may see, newest first. Admins see the
+ * whole platform; operators see only bookings on trains they created. Results
+ * are capped so the console never renders an unbounded table.
+ */
+const listForStaff = async (actor: Actor): Promise<BookingSummary[]> => {
+  let match: Filter<IBooking> = {};
+
+  if (actor.role !== "admin") {
+    if (actor.role !== "train_operator") {
+      throw new ApiError(
+        403,
+        "FORBIDDEN",
+        "Only admins and train operators can view all bookings.",
+      );
+    }
+
+    if (!ObjectId.isValid(actor.userId)) {
+      throw new ApiError(
+        401,
+        "UNAUTHENTICATED",
+        "Your session is no longer valid. Sign in again.",
+      );
+    }
+
+    const trains = await trainCollection
+      .find(
+        { createdByUserId: new ObjectId(actor.userId) },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+
+    if (trains.length === 0) return [];
+
+    match = { trainId: { $in: trains.map((train) => train._id!) } };
+  }
+
+  const bookings = await bookingCollection
+    .find(match)
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .toArray();
+
+  return bookings.map(toSummary);
+};
+
 /** The caller's current unpaid hold, or null when none is open. */
 const getActiveHoldForUser = async (
   userId: string,
@@ -451,6 +497,7 @@ export default {
   createBooking,
   getActiveHoldForUser,
   getBookingForUser,
+  listForStaff,
   listForTrain,
   listForUser,
 };

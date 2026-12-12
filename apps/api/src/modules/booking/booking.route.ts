@@ -10,6 +10,11 @@ bookingRouter.get("/count", bookingController.getBookingCount);
 bookingRouter.get("/active", bookingController.getActiveBooking);
 bookingRouter.get("/", bookingController.listBookings);
 bookingRouter.get(
+  "/all",
+  requireRole("train_operator", "admin"),
+  bookingController.listAllBookings,
+);
+bookingRouter.get(
   "/train/:trainId",
   requireRole("train_operator", "admin"),
   bookingController.listTrainBookings,
