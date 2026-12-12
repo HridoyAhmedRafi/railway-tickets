@@ -1,9 +1,69 @@
 import type { Request, Response } from "express";
+import { ApiError } from "../../lib/api-error.ts";
 import { getRequestActor } from "../../middleware/auth.ts";
 import bookingService, { type CreateBookingInput } from "./booking.service.ts";
 
+const DEFAULT_PAGE_SIZE = 5;
+const MAX_PAGE_SIZE = 50;
+
 const readString = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
+
+const readWholeNumber = (
+  value: unknown,
+  name: string,
+  fallback: number,
+  max?: number,
+): number => {
+  if (value === undefined) return fallback;
+
+  if (typeof value !== "string" || !/^\d+$/.test(value)) {
+    throw ApiError.validation(`${name} must be a positive whole number.`);
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw ApiError.validation(`${name} must be a positive whole number.`);
+  }
+
+  if (max !== undefined && parsed > max) {
+    throw ApiError.validation(`${name} must be ${max} or less.`);
+  }
+
+  return parsed;
+};
+
+const readPaging = (query: Request["query"]) => ({
+  page: readWholeNumber(query.page, "page", 1),
+  pageSize: readWholeNumber(
+    query.pageSize,
+    "pageSize",
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+  ),
+});
+
+const sendPage = (
+  res: Response,
+  result: {
+    bookings: unknown[];
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  },
+) => {
+  res.send({
+    data: result.bookings,
+    meta: {
+      page: result.page,
+      pageSize: result.pageSize,
+      total: result.total,
+      totalPages: result.totalPages,
+    },
+  });
+};
 
 const readBookingInput = (body: unknown): CreateBookingInput => {
   const value = (body ?? {}) as Record<string, unknown>;
@@ -29,14 +89,16 @@ const getActiveBooking = async (req: Request, res: Response) => {
 
 const listBookings = async (req: Request, res: Response) => {
   const actor = getRequestActor(req);
-  const bookings = await bookingService.listForUser(actor.userId);
-  res.send({ data: bookings });
+  const { page, pageSize } = readPaging(req.query);
+  const result = await bookingService.listForUser(actor.userId, page, pageSize);
+  sendPage(res, result);
 };
 
 const listAllBookings = async (req: Request, res: Response) => {
   const actor = getRequestActor(req);
-  const bookings = await bookingService.listForStaff(actor);
-  res.send({ data: bookings });
+  const { page, pageSize } = readPaging(req.query);
+  const result = await bookingService.listForStaff(actor, page, pageSize);
+  sendPage(res, result);
 };
 
 const listTrainBookings = async (req: Request, res: Response) => {

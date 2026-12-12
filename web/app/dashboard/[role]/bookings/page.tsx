@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import {
   ArrowRight,
   CalendarDays,
@@ -12,12 +12,14 @@ import {
   Users,
 } from "lucide-react"
 
+import { Pagination } from "@/components/dashboard/pagination"
 import { ApiError } from "@/lib/api-client"
 import { auth } from "@/lib/auth"
 import {
   listAllBookings,
   listMyBookings,
   type Booking,
+  type PageMeta,
 } from "@/lib/bookings-api"
 import { dashboardPath, roleFromSegment } from "@/lib/roles"
 import {
@@ -271,23 +273,39 @@ function errorMessage(error: unknown): string {
 const headCellClass =
   "px-4 py-2.5 text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap uppercase"
 
-const summaryCards = [
-  { key: "total", label: "Total" },
-  { key: "confirmed", label: "Confirmed" },
-  { key: "pending_payment", label: "Unpaid" },
-  { key: "cancelled", label: "Cancelled" },
-  { key: "expired", label: "Expired" },
-] as const
+const emptyPageMeta: PageMeta = {
+  page: 1,
+  pageSize: 5,
+  total: 0,
+  totalPages: 1,
+}
 
-async function StaffBookings({ role }: { role: "admin" | "train_operator" }) {
+/** Reads `?page=` from the URL; anything invalid falls back to page 1. */
+function readPage(value: string | string[] | undefined): number {
+  const raw = Array.isArray(value) ? value[0] : value
+  const parsed = raw && /^\d+$/.test(raw) ? Number(raw) : 1
+
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1
+}
+
+async function StaffBookings({
+  role,
+  page,
+}: {
+  role: "admin" | "train_operator"
+  page: number
+}) {
   const base = dashboardPath(role)
   const isAdmin = role === "admin"
 
   let bookings: Booking[] = []
+  let meta = emptyPageMeta
   let loadError: string | null = null
 
   try {
-    bookings = await listAllBookings()
+    const result = await listAllBookings(page)
+    bookings = result.items
+    meta = result.meta
   } catch (error) {
     loadError =
       error instanceof ApiError
@@ -295,11 +313,10 @@ async function StaffBookings({ role }: { role: "admin" | "train_operator" }) {
         : "The bookings could not be loaded right now."
   }
 
-  const counts: Record<string, number> = { total: bookings.length }
-
-  for (const booking of bookings) {
-    const key = statusKey(booking)
-    counts[key] = (counts[key] ?? 0) + 1
+  // A stale page number (for example after rows are removed) lands on the
+  // last real page instead of an empty table.
+  if (!loadError && meta.total > 0 && page > meta.totalPages) {
+    redirect(`${base}/bookings?page=${meta.totalPages}`)
   }
 
   return (
@@ -354,163 +371,153 @@ async function StaffBookings({ role }: { role: "admin" | "train_operator" }) {
           </Link>
         </div>
       ) : (
-        <>
-          <dl className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            {summaryCards.map((card) => (
-              <div
-                key={card.key}
-                className="rounded-lg border border-forest-900/12 bg-paper px-3.5 py-2.5"
-              >
-                <dt className="text-[10.5px] font-semibold tracking-[0.08em] text-ink-muted uppercase">
-                  {card.label}
-                </dt>
-                <dd className="mt-0.5 font-heading text-[20px] leading-none font-semibold text-forest-900 tabular-nums">
-                  {counts[card.key] ?? 0}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <section aria-labelledby="staff-bookings-heading" className="mt-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2
+              id="staff-bookings-heading"
+              className="font-heading text-[18px] font-semibold text-forest-900"
+            >
+              All bookings
+            </h2>
+            <p className="text-[13px] font-medium text-ink-muted">
+              {meta.total} {meta.total === 1 ? "booking" : "bookings"}
+            </p>
+          </div>
 
-          <section aria-labelledby="staff-bookings-heading" className="mt-7">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2
-                id="staff-bookings-heading"
-                className="font-heading text-[18px] font-semibold text-forest-900"
-              >
-                All bookings
-              </h2>
-              <p className="text-[13px] font-medium text-ink-muted">
-                {bookings.length}{" "}
-                {bookings.length === 1 ? "booking" : "bookings"}
-              </p>
-            </div>
+          <div className="mt-3 overflow-x-auto rounded-xl border border-forest-900/12 bg-paper">
+            <table className="w-full min-w-[940px] text-left">
+              <thead>
+                <tr className="border-b border-forest-900/10 bg-paper-dim/50 text-ink-muted">
+                  <th scope="col" className={headCellClass}>
+                    PNR
+                  </th>
+                  <th scope="col" className={headCellClass}>
+                    Train
+                  </th>
+                  <th scope="col" className={headCellClass}>
+                    Journey
+                  </th>
+                  <th scope="col" className={headCellClass}>
+                    Passengers
+                  </th>
+                  <th scope="col" className={headCellClass}>
+                    Status
+                  </th>
+                  <th scope="col" className={`${headCellClass} text-right`}>
+                    Total
+                  </th>
+                  <th scope="col" className={headCellClass}>
+                    Booked
+                  </th>
+                </tr>
+              </thead>
 
-            <div className="mt-3 overflow-x-auto rounded-xl border border-forest-900/12 bg-paper">
-              <table className="w-full min-w-[940px] text-left">
-                <thead>
-                  <tr className="border-b border-forest-900/10 bg-paper-dim/50 text-ink-muted">
-                    <th scope="col" className={headCellClass}>
-                      PNR
-                    </th>
-                    <th scope="col" className={headCellClass}>
-                      Train
-                    </th>
-                    <th scope="col" className={headCellClass}>
-                      Journey
-                    </th>
-                    <th scope="col" className={headCellClass}>
-                      Passengers
-                    </th>
-                    <th scope="col" className={headCellClass}>
-                      Status
-                    </th>
-                    <th scope="col" className={`${headCellClass} text-right`}>
-                      Total
-                    </th>
-                    <th scope="col" className={headCellClass}>
-                      Booked
-                    </th>
-                  </tr>
-                </thead>
+              <tbody className="divide-y divide-forest-900/10">
+                {bookings.map((booking) => {
+                  const status = statusKey(booking)
 
-                <tbody className="divide-y divide-forest-900/10">
-                  {bookings.map((booking) => {
-                    const status = statusKey(booking)
+                  return (
+                    <tr key={booking.id || booking.pnr} className="align-top">
+                      <td className="px-4 py-3">
+                        <span className="font-mono text-[12.5px] font-semibold tracking-[0.08em] text-forest-900">
+                          {booking.pnr || "—"}
+                        </span>
+                      </td>
 
-                    return (
-                      <tr key={booking.id || booking.pnr} className="align-top">
-                        <td className="px-4 py-3">
-                          <span className="font-mono text-[12.5px] font-semibold tracking-[0.08em] text-forest-900">
-                            {booking.pnr || "—"}
-                          </span>
-                        </td>
+                      <td className="px-4 py-3">
+                        <p className="text-[12.5px] font-semibold text-forest-900">
+                          {booking.train.name}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11.5px] tracking-[0.06em] text-ink-muted">
+                          {booking.train.number}
+                        </p>
+                      </td>
 
-                        <td className="px-4 py-3">
-                          <p className="text-[12.5px] font-semibold text-forest-900">
-                            {booking.train.name}
-                          </p>
-                          <p className="mt-0.5 font-mono text-[11.5px] tracking-[0.06em] text-ink-muted">
-                            {booking.train.number}
-                          </p>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <p className="text-[12.5px] font-medium text-forest-900">
-                            {booking.journey.serviceDate
-                              ? formatJourneyDate(booking.journey.serviceDate)
-                              : "—"}
-                          </p>
-                          <p className="mt-0.5 text-[12px] whitespace-nowrap text-ink-muted">
-                            {booking.journey.fromStation} →{" "}
-                            {booking.journey.toStation}
-                          </p>
-                          <p className="mt-0.5 text-[12px] whitespace-nowrap text-ink-muted tabular-nums">
-                            {formatDhakaClock(booking.journey.departureAt) ??
-                              "—"}
-                            {"–"}
-                            {formatDhakaClock(booking.journey.arrivalAt) ?? "—"}
-                          </p>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <p className="text-[12.5px] font-semibold text-forest-900">
-                            {passengersLabel(booking.passengerCount)}
-                          </p>
-                          <ul className="mt-1 space-y-0.5 text-[12px] text-ink-muted">
-                            {booking.passengers.map((passenger, index) => (
-                              <li
-                                key={passenger.passengerId || index}
-                                className="whitespace-nowrap"
-                              >
-                                {passenger.name} · {passenger.age} ·{" "}
-                                {genderLabels[passenger.gender]}
-                              </li>
-                            ))}
-                          </ul>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-block rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.1em] uppercase ${
-                              statusStyles[status] ?? statusStyles.expired
-                            }`}
-                          >
-                            {statusLabels[status] ?? status}
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3 text-right">
-                          <p className="font-heading text-[15px] font-semibold text-forest-900 tabular-nums">
-                            {bdt(booking.totalMinor)}
-                          </p>
-                          <p className="mt-0.5 text-[11.5px] whitespace-nowrap text-ink-muted tabular-nums">
-                            {bdt(booking.farePerPassengerMinor)} ×{" "}
-                            {booking.passengerCount}
-                          </p>
-                        </td>
-
-                        <td className="px-4 py-3 text-[12px] whitespace-nowrap text-ink-muted">
-                          {booking.createdAt
-                            ? (formatDhakaDateTime(booking.createdAt) ?? "—")
+                      <td className="px-4 py-3">
+                        <p className="text-[12.5px] font-medium text-forest-900">
+                          {booking.journey.serviceDate
+                            ? formatJourneyDate(booking.journey.serviceDate)
                             : "—"}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
+                        </p>
+                        <p className="mt-0.5 text-[12px] whitespace-nowrap text-ink-muted">
+                          {booking.journey.fromStation} →{" "}
+                          {booking.journey.toStation}
+                        </p>
+                        <p className="mt-0.5 text-[12px] whitespace-nowrap text-ink-muted tabular-nums">
+                          {formatDhakaClock(booking.journey.departureAt) ?? "—"}
+                          {"–"}
+                          {formatDhakaClock(booking.journey.arrivalAt) ?? "—"}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <p className="text-[12.5px] font-semibold text-forest-900">
+                          {passengersLabel(booking.passengerCount)}
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-[12px] text-ink-muted">
+                          {booking.passengers.map((passenger, index) => (
+                            <li
+                              key={passenger.passengerId || index}
+                              className="whitespace-nowrap"
+                            >
+                              {passenger.name} · {passenger.age} ·{" "}
+                              {genderLabels[passenger.gender]}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.1em] uppercase ${
+                            statusStyles[status] ?? statusStyles.expired
+                          }`}
+                        >
+                          {statusLabels[status] ?? status}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3 text-right">
+                        <p className="font-heading text-[15px] font-semibold text-forest-900 tabular-nums">
+                          {bdt(booking.totalMinor)}
+                        </p>
+                        <p className="mt-0.5 text-[11.5px] whitespace-nowrap text-ink-muted tabular-nums">
+                          {bdt(booking.farePerPassengerMinor)} ×{" "}
+                          {booking.passengerCount}
+                        </p>
+                      </td>
+
+                      <td className="px-4 py-3 text-[12px] whitespace-nowrap text-ink-muted">
+                        {booking.createdAt
+                          ? (formatDhakaDateTime(booking.createdAt) ?? "—")
+                          : "—"}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <Pagination
+            basePath={`${base}/bookings`}
+            page={meta.page}
+            totalPages={meta.totalPages}
+            label="All bookings"
+          />
+        </section>
       )}
     </div>
   )
 }
 
-export default async function MyBookingsPage({
+export default async function BookingsPage({
   params,
+  searchParams,
 }: PageProps<"/dashboard/[role]/bookings">) {
   const { role: segment } = await params
+  const { page: pageParam } = await searchParams
+  const page = readPage(pageParam)
   const role = roleFromSegment(segment)
 
   if (!role) notFound()
@@ -518,7 +525,7 @@ export default async function MyBookingsPage({
   // Staff consoles list every booking they are allowed to see; passengers get
   // their own booking history below.
   if (role !== "passenger") {
-    return <StaffBookings role={role} />
+    return <StaffBookings role={role} page={page} />
   }
 
   const session = await auth.api.getSession({ headers: await headers() })
@@ -526,12 +533,19 @@ export default async function MyBookingsPage({
   if (!session) notFound()
 
   let bookings: Booking[] = []
+  let meta = emptyPageMeta
   let loadError: string | null = null
 
   try {
-    bookings = await listMyBookings()
+    const result = await listMyBookings(page)
+    bookings = result.items
+    meta = result.meta
   } catch (error) {
     loadError = errorMessage(error)
+  }
+
+  if (!loadError && meta.total > 0 && page > meta.totalPages) {
+    redirect(`/dashboard/passenger/bookings?page=${meta.totalPages}`)
   }
 
   return (
@@ -593,7 +607,7 @@ export default async function MyBookingsPage({
       ) : (
         <>
           <p className="mt-5 text-[13px] font-medium text-ink-muted">
-            {bookings.length} {bookings.length === 1 ? "booking" : "bookings"}
+            {meta.total} {meta.total === 1 ? "booking" : "bookings"}
           </p>
 
           <div className="mt-2.5 space-y-3">
@@ -601,6 +615,13 @@ export default async function MyBookingsPage({
               <BookingCard key={booking.id} booking={booking} />
             ))}
           </div>
+
+          <Pagination
+            basePath="/dashboard/passenger/bookings"
+            page={meta.page}
+            totalPages={meta.totalPages}
+            label="My bookings"
+          />
         </>
       )}
     </div>

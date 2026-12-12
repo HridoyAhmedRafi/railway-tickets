@@ -1,6 +1,20 @@
-import { apiRequest } from "@/lib/api-client"
+import { apiRequest, apiRequestEnvelope } from "@/lib/api-client"
 
 type BookingCount = { count: number }
+
+const DEFAULT_PAGE_SIZE = 5
+
+type PageMeta = {
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+}
+
+type BookingPage = {
+  items: Booking[]
+  meta: PageMeta
+}
 
 /** Counts the bookings owned by the signed-in account. */
 async function countMyBookings(): Promise<number> {
@@ -172,6 +186,31 @@ function toBooking(booking: ApiBooking): Booking {
   }
 }
 
+function toBookingPage(
+  data: unknown,
+  meta: unknown,
+  fallbackPage: number,
+  fallbackPageSize: number
+): BookingPage {
+  const rows = Array.isArray(data) ? data.map(toBooking) : []
+  const payload = (meta ?? {}) as Record<string, unknown>
+  const total = number(payload.total)
+  const totalPages = number(payload.totalPages)
+
+  return {
+    items: rows,
+    meta: {
+      page: number(payload.page) || fallbackPage,
+      pageSize: number(payload.pageSize) || fallbackPageSize,
+      total,
+      totalPages: Math.max(
+        1,
+        totalPages || Math.ceil(total / fallbackPageSize) || 1
+      ),
+    },
+  }
+}
+
 /** Saves the booking as unpaid; the API owns fares, status, and the PNR. */
 function createBooking(input: BookingInput): Promise<Booking> {
   return apiRequest<ApiBooking>("/bookings", {
@@ -190,11 +229,16 @@ function getBooking(bookingId: string): Promise<Booking> {
   ).then(toBooking)
 }
 
-/** All bookings owned by the signed-in account, newest first. */
-function listMyBookings(): Promise<Booking[]> {
-  return apiRequest<ApiBooking[]>("/bookings").then((bookings) =>
-    Array.isArray(bookings) ? bookings.map(toBooking) : []
+/** All bookings owned by the signed-in account, one page at a time. */
+async function listMyBookings(
+  page = 1,
+  pageSize = DEFAULT_PAGE_SIZE
+): Promise<BookingPage> {
+  const { data, meta } = await apiRequestEnvelope<ApiBooking[]>(
+    `/bookings?page=${page}&pageSize=${pageSize}`
   )
+
+  return toBookingPage(data, meta, page, pageSize)
 }
 
 /** Every booking stored for one train, newest first, for the admin view. */
@@ -205,13 +249,18 @@ function listTrainBookings(trainId: string): Promise<Booking[]> {
 }
 
 /**
- * Every booking the signed-in staff account may see, newest first. Admins get
- * the whole platform; operators get bookings on the trains they created.
+ * Every booking the signed-in staff account may see, one page at a time.
+ * Admins get the whole platform; operators get bookings on their trains.
  */
-function listAllBookings(): Promise<Booking[]> {
-  return apiRequest<ApiBooking[]>("/bookings/all").then((bookings) =>
-    Array.isArray(bookings) ? bookings.map(toBooking) : []
+async function listAllBookings(
+  page = 1,
+  pageSize = DEFAULT_PAGE_SIZE
+): Promise<BookingPage> {
+  const { data, meta } = await apiRequestEnvelope<ApiBooking[]>(
+    `/bookings/all?page=${page}&pageSize=${pageSize}`
   )
+
+  return toBookingPage(data, meta, page, pageSize)
 }
 
 /** The caller's current unpaid hold, or null when none is open. */
@@ -235,6 +284,8 @@ export type {
   BookingGender,
   BookingInput,
   BookingJourney,
+  BookingPage,
   BookingPassenger,
   BookingPassengerInput,
+  PageMeta,
 }

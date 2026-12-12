@@ -33,6 +33,7 @@ type ApiRequestOptions = {
 
 type ApiPayload<T> = {
   data?: T
+  meta?: unknown
   error?: { code?: string; message?: string }
 }
 
@@ -100,6 +101,19 @@ async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
+  const { data } = await apiRequestEnvelope<T>(path, options)
+
+  return data
+}
+
+/**
+ * Calls the Express API and keeps the envelope's `meta`, used by paginated
+ * lists. Errors and unexpected payloads behave exactly like `apiRequest`.
+ */
+async function apiRequestEnvelope<T>(
+  path: string,
+  options: ApiRequestOptions = {}
+): Promise<{ data: T; meta: unknown }> {
   const response = await apiFetch(path, options)
 
   let payload: ApiPayload<T> | null = null
@@ -126,8 +140,8 @@ async function apiRequest<T>(
     )
   }
 
-  return payload.data as T
+  return { data: payload.data as T, meta: payload.meta }
 }
 
-export { apiFetch, apiRequest, ApiError }
+export { apiFetch, apiRequest, apiRequestEnvelope, ApiError }
 export type { ApiRequestOptions }

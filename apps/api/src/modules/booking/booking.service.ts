@@ -53,6 +53,14 @@ export interface BookingSummary {
   createdAt: string;
 }
 
+export interface BookingPage {
+  bookings: BookingSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 const text = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
 
@@ -352,18 +360,40 @@ const countForUser = async (userId: string): Promise<number> => {
   return bookingCollection.countDocuments({ userId: new ObjectId(userId) });
 };
 
-/** Every booking owned by one account, newest first. */
-const listForUser = async (userId: string): Promise<BookingSummary[]> => {
+/** Reads one page of bookings, newest first, plus the total row count. */
+const paginate = async (
+  match: Filter<IBooking>,
+  page: number,
+  pageSize: number,
+): Promise<BookingPage> => {
+  const total = await bookingCollection.countDocuments(match);
+  const bookings = await bookingCollection
+    .find(match)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * pageSize)
+    .limit(pageSize)
+    .toArray();
+
+  return {
+    bookings: bookings.map(toSummary),
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
+};
+
+/** One page of bookings owned by one account, newest first. */
+const listForUser = async (
+  userId: string,
+  page: number,
+  pageSize: number,
+): Promise<BookingPage> => {
   if (!ObjectId.isValid(userId)) {
     throw ApiError.validation("userId must be a valid id.");
   }
 
-  const bookings = await bookingCollection
-    .find({ userId: new ObjectId(userId) })
-    .sort({ createdAt: -1 })
-    .toArray();
-
-  return bookings.map(toSummary);
+  return paginate({ userId: new ObjectId(userId) }, page, pageSize);
 };
 
 /**
@@ -406,11 +436,14 @@ const listForTrain = async (
 };
 
 /**
- * Every booking an admin or operator may see, newest first. Admins see the
- * whole platform; operators see only bookings on trains they created. Results
- * are capped so the console never renders an unbounded table.
+ * One page of the bookings an admin or operator may see, newest first. Admins
+ * see the whole platform; operators see only bookings on trains they created.
  */
-const listForStaff = async (actor: Actor): Promise<BookingSummary[]> => {
+const listForStaff = async (
+  actor: Actor,
+  page: number,
+  pageSize: number,
+): Promise<BookingPage> => {
   let match: Filter<IBooking> = {};
 
   if (actor.role !== "admin") {
@@ -437,18 +470,14 @@ const listForStaff = async (actor: Actor): Promise<BookingSummary[]> => {
       )
       .toArray();
 
-    if (trains.length === 0) return [];
+    if (trains.length === 0) {
+      return { bookings: [], page, pageSize, total: 0, totalPages: 1 };
+    }
 
     match = { trainId: { $in: trains.map((train) => train._id!) } };
   }
 
-  const bookings = await bookingCollection
-    .find(match)
-    .sort({ createdAt: -1 })
-    .limit(500)
-    .toArray();
-
-  return bookings.map(toSummary);
+  return paginate(match, page, pageSize);
 };
 
 /** The caller's current unpaid hold, or null when none is open. */
