@@ -60,11 +60,7 @@ async function sendChat(
   }
 
   try {
-    const chat = await createChat(
-      text,
-      session.user.id,
-      sanitizeHistory(history)
-    )
+    const chat = await createChat(text, sanitizeHistory(history))
     return { ok: true, response: chat.response }
   } catch (error) {
     if (error instanceof ApiError) {

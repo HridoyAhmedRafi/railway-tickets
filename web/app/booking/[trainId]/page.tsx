@@ -141,7 +141,7 @@ export default async function BookingPage({
 
     if (session && toRole(session.user.role) === "passenger") {
       try {
-        activeBooking = await getActiveBooking(session.user.id)
+        activeBooking = await getActiveBooking()
       } catch {
         activeBooking = null
       }

@@ -28,7 +28,7 @@ export default async function PaymentCancelPage() {
 
   if (session && toRole(session.user.role) === "passenger") {
     try {
-      activeBooking = await getActiveBooking(session.user.id)
+      activeBooking = await getActiveBooking()
     } catch {
       activeBooking = null
     }

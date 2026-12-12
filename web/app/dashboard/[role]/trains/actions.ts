@@ -10,17 +10,17 @@ import {
   createTrain as createTrainRequest,
   deleteTrain as deleteTrainRequest,
   updateTrain as updateTrainRequest,
-  type TrainActor,
   type TrainInput,
 } from "@/lib/trains-api"
 
-type TrainActionResult = { ok: true; message: string } | { ok: false; message: string }
+type TrainActionResult =
+  { ok: true; message: string } | { ok: false; message: string }
 
 /**
  * Reads the signed-in account on the server. The browser cannot choose who
- * created a train: the actor comes from the Better Auth session.
+ * created a train: the API derives the actor from the signed session.
  */
-async function currentActor(): Promise<TrainActor | null> {
+async function currentStaffRole(): Promise<"admin" | "train_operator" | null> {
   const session = await auth.api.getSession({ headers: await headers() })
 
   if (!session) return null
@@ -29,11 +29,7 @@ async function currentActor(): Promise<TrainActor | null> {
 
   if (role !== "admin" && role !== "train_operator") return null
 
-  return {
-    userId: session.user.id,
-    email: session.user.email,
-    role,
-  }
+  return role
 }
 
 function messageFor(error: unknown, fallback: string): string {
@@ -54,18 +50,21 @@ function revalidateTrains(): void {
 }
 
 async function createTrain(input: TrainInput): Promise<TrainActionResult> {
-  const actor = await currentActor()
+  const role = await currentStaffRole()
 
-  if (!actor) {
+  if (!role) {
     return { ok: false, message: "Sign in as an admin or train operator." }
   }
 
   try {
-    const train = await createTrainRequest(input, actor)
+    const train = await createTrainRequest(input)
     revalidateTrains()
     return { ok: true, message: `${train.name} was added to the fleet.` }
   } catch (error) {
-    return { ok: false, message: messageFor(error, "The train could not be saved.") }
+    return {
+      ok: false,
+      message: messageFor(error, "The train could not be saved."),
+    }
   }
 }
 
@@ -73,14 +72,14 @@ async function updateTrain(
   trainId: string,
   input: TrainInput
 ): Promise<TrainActionResult> {
-  const actor = await currentActor()
+  const role = await currentStaffRole()
 
-  if (!actor) {
+  if (!role) {
     return { ok: false, message: "Sign in as an admin or train operator." }
   }
 
   try {
-    const train = await updateTrainRequest(trainId, input, actor)
+    const train = await updateTrainRequest(trainId, input)
     revalidateTrains()
     return { ok: true, message: `${train.name} was updated.` }
   } catch (error) {
@@ -92,14 +91,14 @@ async function updateTrain(
 }
 
 async function deleteTrain(trainId: string): Promise<TrainActionResult> {
-  const actor = await currentActor()
+  const role = await currentStaffRole()
 
-  if (!actor) {
+  if (!role) {
     return { ok: false, message: "Sign in as an admin or train operator." }
   }
 
   try {
-    await deleteTrainRequest(trainId, actor)
+    await deleteTrainRequest(trainId)
     revalidateTrains()
     return { ok: true, message: "The train was deleted." }
   } catch (error) {

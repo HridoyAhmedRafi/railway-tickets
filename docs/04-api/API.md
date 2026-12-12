@@ -46,7 +46,7 @@ Modules with no approved MVP endpoint: refunds, fare classes, VAT, waitlists, qu
 |---|---|
 | Base path | `/api/v1` |
 | Transport | HTTPS only; JSON unless noted |
-| Auth | Better Auth session cookie or `Authorization: Bearer <accessToken>` when bearer mode is configured |
+| Auth | Better Auth session cookie or `Authorization: Bearer <accessToken>` when bearer mode is configured. The interim Express API instead requires `x-rtbs-actor: <token>` on every protected route (see 2.0) |
 | Refresh | Better Auth-managed HttpOnly session cookie |
 | IDs | ObjectId strings |
 | Money | Integer poisha + `currency: "BDT"` |
@@ -146,6 +146,10 @@ Validation details use field paths:
 ---
 
 ## 2. Authentication
+
+> **Interim API boundary (implemented).** Better Auth still owns registration, verification, login, and sessions in the web app at `/api/auth/*`; the Express API has no session cookie support. The web server is the only API client. After Better Auth validates the session, the web server mints a short-lived (120 s) HMAC-SHA256 token with `API_INTERNAL_SECRET` and sends it as `x-rtbs-actor: <base64url-payload>.<signature>`. The payload is `{ userId, email, role, aud: "rtbs-api", iat, exp }`. The API verifies the signature, audience, and expiry, then attaches the actor to the request. It never reads an identity or role from a request body or query string. Missing, malformed, tampered, or expired tokens return `401 UNAUTHENTICATED` (`401 SESSION_EXPIRED` when only the expiry failed); a valid token with the wrong role returns `403 FORBIDDEN`. Both apps must set the same `API_INTERNAL_SECRET` (32+ characters). The documented `Authorization: Bearer` contract below is the target state and is not implemented.
+
+Public reads: `GET /trains`, `GET /trains/{id}`, and `GET /availability/*`. Payment callbacks (`POST /payments/success|fail|cancel|ipn`) are unauthenticated by design and are validated against SSLCOMMERZ. Every other route requires the actor token; `GET/POST/PATCH/DELETE /trains` mutations require `admin` or `train_operator`, `/admin/users*` and `GET /payments` require `admin`, `/stats/overview` requires `admin` or `train_operator`, `/bookings*` requires sign-in, `POST /bookings` and `POST /payments/init` require `passenger`, and `GET /bookings/train/{trainId}` requires `admin` or the operator that created the train.
 
 ### 2.1 Register
 
@@ -415,7 +419,7 @@ Rules:
 
 Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, `403 EMAIL_NOT_VERIFIED`.
 
-**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ actor, trainId, journeyDate, passengers }`. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations and accepts no payment. The web booking form calls it through a server action, using the Better Auth session as the actor, then redirects to `/payment/{id}`; the payment page reloads the booking through the interim `GET /bookings/{id}` below. When the passenger already holds an unpaid booking, the booking page links to that booking's payment page instead of showing the form, and a blocked submission (`409 ACTIVE_HOLD_EXISTS`) redirects there too. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
+**Current build note.** Until schedules, segment inventory, and seat allocation exist, the implemented `POST /api/v1/bookings` accepts `{ trainId, journeyDate, passengers }` with the caller identified only by the `x-rtbs-actor` token (see 2.0); any `actor` field in the body is ignored. It requires a `passenger` account (`403 FORBIDDEN` otherwise), derives the journey from the train's `origin`/`destination`, snapshots the train's BDT fare, and stores the booking as `pending_payment` — the documented unpaid state — with a 10-minute hold and 12-minute grace. It creates no seat allocations and accepts no payment. The web booking form calls it through a server action, and the API derives the actor from the Better Auth session, then redirects to `/payment/{id}`; the payment page reloads the booking through the interim `GET /bookings/{id}` below. When the passenger already holds an unpaid booking, the booking page links to that booking's payment page instead of showing the form, and a blocked submission (`409 ACTIVE_HOLD_EXISTS`) redirects there too. The target contract above (schedule, segment, seat selection, `Authorization`) replaces this shape when those modules land.
 
 ### 4.2 List my bookings
 
@@ -440,7 +444,7 @@ Errors: `409 ACTIVE_HOLD_EXISTS`, `409 SEAT_UNAVAILABLE`, `409 BOOKING_CLOSED`, 
 }
 ```
 
-**Current build note.** The interim `GET /api/v1/bookings?userId=` returns every booking owned by that account as the same summary as `GET /bookings/{id}`, newest first. There is no `Authorization` header, cursor pagination, or status filter yet. The passenger console's My bookings page calls it through the web app and shows each booking's status, route, date, PNR, passengers, and fare; unpaid bookings link to the payment page. A separate interim `GET /api/v1/bookings/train/{trainId}` returns every booking stored for one train from the `bookings` collection only (newest first, same summary), without reading the train or user collections; the admin train Tickets page renders it as a table. Staff authorization and the `X-Audit-Reason` requirement are still missing.
+**Current build note.** The interim `GET /api/v1/bookings` returns every booking owned by the caller's `x-rtbs-actor` identity as the same summary as `GET /bookings/{id}`, newest first; a `?userId=` query parameter is no longer accepted. There is no `Authorization` header, cursor pagination, or status filter yet. The passenger console's My bookings page calls it through the web app and shows each booking's status, route, date, PNR, passengers, and fare; unpaid bookings link to the payment page. A separate interim `GET /api/v1/bookings/train/{trainId}` returns every booking stored for one train from the `bookings` collection only (newest first, same summary), without reading the user collection; it requires `admin`, or a `train_operator` who created that train (`404` otherwise), and the admin/operator train Tickets page renders it as a table. The `X-Audit-Reason` requirement is still missing.
 
 ### 4.3 Get booking
 
@@ -472,9 +476,9 @@ Owner or staff. Staff access requires `X-Audit-Reason` and is audited. Returns t
 }
 ```
 
-**Current build note.** The interim `GET /api/v1/bookings/{id}?userId=` returns the same summary as `POST /bookings` for the booking's owner. A booking that does not exist or belongs to another account returns `404`, so ids cannot be probed. There is no `Authorization` header or payment summary yet.
+**Current build note.** The interim `GET /api/v1/bookings/{id}` returns the same summary as `POST /bookings` for the booking's owner, taken from `x-rtbs-actor` (`?userId=` is no longer accepted). A booking that does not exist or belongs to another account returns `404`, so ids cannot be probed. There is no `Authorization` header or payment summary yet.
 
-The interim `GET /api/v1/bookings/active?userId=` returns the caller's single open unpaid booking as the same summary, or `null` when none is open. It backs the booking page's "continue to payment" resume state; a booking is open while `status` is `pending_payment` and `paymentGraceUntil` is in the future.
+The interim `GET /api/v1/bookings/active` returns the caller's single open unpaid booking as the same summary, or `null` when none is open. It backs the booking page's "continue to payment" resume state; a booking is open while `status` is `pending_payment` and `paymentGraceUntil` is in the future.
 
 ### 4.4 Get booking by PNR
 
@@ -509,7 +513,7 @@ Rules:
 - If `now >= paymentGraceUntil`, return `409 BOOKING_EXPIRED`.
 - Amount is server-side `totalMinor`.
 
-**Current build note.** The interim `POST /payments/init` accepts `{ bookingId }` from the payment page's server action, requires a non-empty string, and loads that booking from MongoDB (`404` if the id is invalid or unknown). `total_amount` is the booking's stored `totalMinor / 100` (BDT), never a client value, and `tran_id` is generated per call as `RTBS-<last 6 of trainId>-<base36 time>-<4 random chars>` (≤30 characters) so repeat attempts are distinct. The booking id is also sent to the gateway as `value_a`. The response is `{ success, bookingId, tranId, totalAmount, url, apiResponse }`. The `Payment Now` button calls it through the web server action and redirects the browser to the returned `url`. The gateway returns by POSTing to the API's `/payments/success`, `/payments/fail`, or `/payments/cancel` handlers, which redirect to the matching web `/payment/*` pages. The success handler reads `val_id`, validates it with the SSLCOMMERZ validation API, and only when the result is `VALID`/`VALIDATED` with a matching amount and currency does it change the booking identified by `value_a` from `pending_payment` to `confirmed`; if the booking is cancelled/expired or validation fails, it redirects to the client failure page without changing state. `/init` now persists each attempt as an `initiated` payment keyed by `tran_id` before calling the gateway and stores the gateway URL; `/success` marks the matching payment `paid` with the validation evidence, and `/fail`/`/cancel` mark the attempt failed/cancelled. Fail and cancel never change booking state. Ownership/payable checks on init, IPN handling, and duplicate/late-payment flagging are still missing. The target contract above is unchanged.
+**Current build note.** The interim `POST /payments/init` accepts `{ bookingId }` from the payment page's server action, requires a `passenger` actor token, requires a non-empty string, and loads that booking from MongoDB (`404` if the id is invalid or unknown). The caller must own the booking; another account's booking also returns `404` so ids cannot be probed. The booking must still be payable: `pending_payment` with `paymentGraceUntil` in the future (`409 BOOKING_NOT_PAYABLE` otherwise), and no payment for it may already be `paid` (`409 PAYMENT_ALREADY_SUCCEEDED`). `total_amount` is the booking's stored `totalMinor / 100` (BDT), never a client value, and `tran_id` is generated per call as `RTBS-<last 6 of trainId>-<base36 time>-<uuid>` (≤64 characters) so repeat attempts are distinct. The booking id is also sent to the gateway as `value_a`. The response is `{ success, bookingId, tranId, totalAmount, url, apiResponse }`. The `Payment Now` button calls it through the web server action and redirects the browser to the returned `url`. The gateway returns by POSTing to the API's `/payments/success`, `/payments/fail`, or `/payments/cancel` handlers, which redirect to the matching web `/payment/*` pages and are unauthenticated by design. The success handler reads `val_id`, validates it with the SSLCOMMERZ validation API, and only when the result is `VALID`/`VALIDATED` with a matching amount and currency does it change the booking identified by `value_a` from `pending_payment` to `payment_confirmed`; if the booking is cancelled/expired or validation fails, it redirects to the client failure page without changing state. `/init` now persists each attempt as an `initiated` payment keyed by `tran_id` before calling the gateway and stores the gateway URL; `/success` marks the matching payment `paid` with the validation evidence, and `/fail`/`/cancel` mark the attempt failed/cancelled. Fail and cancel never change booking state. IPN handling and duplicate/late-payment flagging are still missing. The target contract above is unchanged.
 
 ### 4.6 Cancel booking
 
@@ -607,7 +611,7 @@ Create body:
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| `GET` | `/trains` | Admin, Operator; public read for trip search | List; filter by route with `?origin=&destination=` and by bookable service date with `?date=`. An Operator sees trains they created (`?createdByUserId=`) |
+| `GET` | `/trains` | Admin, Operator; public read for trip search | List; filter by route with `?origin=&destination=` and by bookable service date with `?date=`. An Operator lists the trains they created via `GET /trains/mine` |
 | `POST` | `/trains` | Admin, Operator | Create; the creator is recorded from the signed-in account |
 | `GET` | `/trains/{id}` | Admin, Operator (own) | Detail |
 | `PATCH` | `/trains/{id}` | Admin, Operator (own) | Update train profile |
@@ -637,7 +641,7 @@ Create/update body:
 - `operatorUserId` is set to the creating operator for operator-created trains and to `null` for admin-created trains until an admin assigns it.
 - `capacity` is an integer from 1 to 1000. The API derives a default single-coach template so `capacity` equals the sum of `coachTemplates[].seatCount`.
 - `confirmedCount` is server-maintained and is not accepted from clients. `DELETE` returns `409 CONFLICT` when the train has confirmed seats.
-- Actor provenance: the web server action supplies an `actor` object from the Better Auth session. API-side session validation is still pending, so direct API calls are not authenticated yet.
+- Actor provenance: the web server mints the `x-rtbs-actor` token after Better Auth validates the session (see 2.0). The API verifies it and rejects browser-supplied `actor`, `createdByUserId`, or `?userId=` input; direct unauthenticated API calls return `401`.
 
 The implementation mounts these routes at `/api/v1/trains`; the earlier `/admin/trains` path in this section was not used.
 
@@ -791,7 +795,7 @@ Demoting a staff member to `passenger` revokes their sessions immediately. The l
 - `occupiedSeatSegments = Σ (toSeq − fromSeq)` over confirmed bookings.
 - `loadFactor` is rounded to 4 decimals.
 
-**Current build note.** The admin and operator dashboards read an interim `GET /api/v1/stats/overview?createdByUserId=`. It aggregates in MongoDB instead of loading collections into the app: bookings are grouped by effective status and by Dhaka day for the last seven days, trains are summed by capacity, and users are counted by role (admin scope only). Passing `createdByUserId` scopes bookings, fleet, and revenue to that operator's trains. Response: `{ scope, totals: { bookings, confirmedBookings, confirmedPassengers, confirmedRevenueMinor, currency }, statusCounts, last7Days, fleet: { trains, capacity, confirmedSeats, utilizationPercent }, accounts? }`. Unpaid bookings past `paymentGraceUntil` are reported as `expired`, and `payment_confirmed`/`confirmed` are both reported as `confirmed` until the status naming is reconciled. Staff authorization is still missing.
+**Current build note.** The admin and operator dashboards read an interim `GET /api/v1/stats/overview`. It requires an `admin` or `train_operator` actor token: admin gets the platform scope and an operator is scoped to the trains they created, derived from the token rather than a `?createdByUserId=` query. It aggregates in MongoDB instead of loading collections into the app: bookings are grouped by effective status and by Dhaka day for the last seven days, trains are summed by capacity, and users are counted by role (admin scope only). Response: `{ scope, totals: { bookings, confirmedBookings, confirmedPassengers, confirmedRevenueMinor, currency }, statusCounts, last7Days, fleet: { trains, capacity, confirmedSeats, utilizationPercent }, accounts? }`. Unpaid bookings past `paymentGraceUntil` are reported as `expired`, and `payment_confirmed`/`confirmed` are both reported as `confirmed` until the status naming is reconciled.
 
 ### 6.8 Audit logs
 

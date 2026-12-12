@@ -37,15 +37,11 @@ type Overview = {
 }
 
 /**
- * Dashboard monitoring data, aggregated by the API. Passing `createdByUserId`
- * scopes every figure to that operator's trains.
+ * Dashboard monitoring data, aggregated by the API. The API scopes an
+ * operator to their own trains from the signed-in session.
  */
-function getOverview(createdByUserId?: string): Promise<Overview> {
-  const query = createdByUserId
-    ? `?createdByUserId=${encodeURIComponent(createdByUserId)}`
-    : ""
-
-  return apiRequest<Overview>(`/stats/overview${query}`)
+function getOverview(): Promise<Overview> {
+  return apiRequest<Overview>("/stats/overview")
 }
 
 export { getOverview }

@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { ApiError } from "../../lib/api-error.ts";
+import type { Actor } from "../../lib/actor.ts";
 import { trainCollection } from "../train/train.model.ts";
 import { userCollection } from "../user/user.model.ts";
 import {
@@ -22,12 +23,6 @@ const PNR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const PNR_LENGTH = 10;
 const PNR_ATTEMPTS = 10;
 const DHAKA_OFFSET = "+06:00";
-
-export interface BookingActor {
-  userId: string;
-  email: string;
-  role: "passenger";
-}
 
 export interface CreateBookingInput {
   trainId: unknown;
@@ -203,9 +198,13 @@ const findActiveHold = (
     paymentGraceUntil: { $gt: now },
   });
 
-const loadPassengerActor = async (actor: BookingActor): Promise<ObjectId> => {
+const loadPassengerActor = async (actor: Actor): Promise<ObjectId> => {
   if (!ObjectId.isValid(actor.userId)) {
-    throw ApiError.validation("actor.userId must be a valid id.");
+    throw new ApiError(
+      401,
+      "UNAUTHENTICATED",
+      "Your session is no longer valid. Sign in again.",
+    );
   }
 
   const userId = new ObjectId(actor.userId);
@@ -233,7 +232,7 @@ const loadPassengerActor = async (actor: BookingActor): Promise<ObjectId> => {
 };
 
 const createBooking = async (
-  actor: BookingActor,
+  actor: Actor,
   input: CreateBookingInput,
 ): Promise<BookingSummary> => {
   const userId = await loadPassengerActor(actor);
@@ -371,9 +370,31 @@ const listForUser = async (userId: string): Promise<BookingSummary[]> => {
  * Every booking stored for one train, newest first. Reads the bookings
  * collection only; the train and journey snapshots live on each booking.
  */
-const listForTrain = async (trainId: string): Promise<BookingSummary[]> => {
+const listForTrain = async (
+  actor: Actor,
+  trainId: string,
+): Promise<BookingSummary[]> => {
   if (!ObjectId.isValid(trainId)) {
     throw ApiError.validation("trainId must be a valid id.");
+  }
+
+  if (actor.role !== "admin") {
+    if (actor.role !== "train_operator") {
+      throw new ApiError(
+        403,
+        "FORBIDDEN",
+        "Only admins and train operators can view train bookings.",
+      );
+    }
+
+    const train = await trainCollection.findOne(
+      { _id: new ObjectId(trainId) },
+      { projection: { createdByUserId: 1 } },
+    );
+
+    if (!train || train.createdByUserId?.toString() !== actor.userId) {
+      throw ApiError.notFound("That train could not be found.");
+    }
   }
 
   const bookings = await bookingCollection

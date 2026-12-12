@@ -8,7 +8,6 @@ import {
   createBooking as createBookingRequest,
   getActiveBooking,
   type Booking,
-  type BookingActor,
   type BookingInput,
 } from "@/lib/bookings-api"
 import { toRole } from "@/lib/roles"
@@ -21,18 +20,14 @@ type BookingActionResult =
  * Reads the signed-in account on the server. The browser cannot choose who
  * owns a booking: the actor comes from the Better Auth session.
  */
-async function currentPassenger(): Promise<BookingActor | null> {
+async function currentPassenger(): Promise<string | null> {
   const session = await auth.api.getSession({ headers: await headers() })
 
   if (!session) return null
 
   if (toRole(session.user.role) !== "passenger") return null
 
-  return {
-    userId: session.user.id,
-    email: session.user.email,
-    role: "passenger",
-  }
+  return session.user.id
 }
 
 function messageFor(error: unknown, fallback: string): string {
@@ -50,9 +45,9 @@ function messageFor(error: unknown, fallback: string): string {
 async function createBooking(
   input: BookingInput
 ): Promise<BookingActionResult> {
-  const actor = await currentPassenger()
+  const userId = await currentPassenger()
 
-  if (!actor) {
+  if (!userId) {
     return {
       ok: false,
       message:
@@ -61,14 +56,14 @@ async function createBooking(
   }
 
   try {
-    const booking = await createBookingRequest(input, actor)
+    const booking = await createBookingRequest(input)
     return { ok: true, booking }
   } catch (error) {
     // The passenger already holds an unpaid booking. Send them to that
     // booking's payment page instead of showing a dead end.
     if (error instanceof ApiError && error.code === "ACTIVE_HOLD_EXISTS") {
       try {
-        const active = await getActiveBooking(actor.userId)
+        const active = await getActiveBooking()
 
         if (active) {
           return {

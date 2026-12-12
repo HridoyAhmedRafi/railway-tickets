@@ -1,5 +1,6 @@
 import { ObjectId, type Filter } from "mongodb";
 import { ApiError } from "../../lib/api-error.ts";
+import type { Actor } from "../../lib/actor.ts";
 import {
   trainCollection,
   type ICoachTemplate,
@@ -12,14 +13,6 @@ const MAX_CAPACITY = 1000;
 const DEFAULT_TIMEZONE = "Asia/Dhaka";
 const BOOKING_CUTOFF_MINUTES = 5;
 const DHAKA_OFFSET = "+06:00";
-
-export type TrainActorRole = "admin" | "train_operator";
-
-export interface TrainActor {
-  userId: string;
-  email: string;
-  role: TrainActorRole;
-}
 
 export interface TrainSummary {
   id: string;
@@ -328,7 +321,7 @@ const loadTrain = async (trainId: string): Promise<TrainSummary> => {
 
 const createTrain = async (
   input: TrainInput,
-  actor: TrainActor
+  actor: Actor
 ): Promise<TrainSummary> => {
   const actorUserId = objectIdFrom(actor.userId, "actor.userId");
   const fields = validateTrainInput(input);
@@ -363,8 +356,16 @@ const createTrain = async (
   return toSummary({ ...doc, _id: result.insertedId });
 };
 
-const assertCanManage = (train: ITrain, actor: TrainActor): void => {
+const assertCanManage = (train: ITrain, actor: Actor): void => {
   if (actor.role === "admin") return;
+
+  if (actor.role !== "train_operator") {
+    throw new ApiError(
+      403,
+      "FORBIDDEN",
+      "Only admins and train operators can manage trains.",
+    );
+  }
 
   const ownerId = toId(train.createdByUserId);
 
@@ -377,7 +378,7 @@ const assertCanManage = (train: ITrain, actor: TrainActor): void => {
 const updateTrain = async (
   trainId: string,
   input: TrainInput,
-  actor: TrainActor
+  actor: Actor
 ): Promise<TrainSummary> => {
   if (!ObjectId.isValid(trainId)) {
     throw ApiError.notFound("That train could not be found.");
@@ -416,7 +417,7 @@ const updateTrain = async (
 
 const deleteTrain = async (
   trainId: string,
-  actor: TrainActor
+  actor: Actor
 ): Promise<{ id: string }> => {
   if (!ObjectId.isValid(trainId)) {
     throw ApiError.notFound("That train could not be found.");

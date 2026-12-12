@@ -287,7 +287,7 @@ export default async function MyBookingsPage({
   let loadError: string | null = null
 
   try {
-    bookings = await listMyBookings(session.user.id)
+    bookings = await listMyBookings()
   } catch (error) {
     loadError = errorMessage(error)
   }

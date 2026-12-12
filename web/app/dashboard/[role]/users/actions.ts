@@ -5,17 +5,16 @@ import { headers } from "next/headers"
 
 import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
-import { isRole, roleLabel } from "@/lib/roles"
+import { isRole, roleLabel, toRole } from "@/lib/roles"
 import { updateUserRole as changeUserRole } from "@/lib/users-api"
 
-type UpdateRoleResult = { ok: true; message: string } | { ok: false; message: string }
+type UpdateRoleResult =
+  { ok: true; message: string } | { ok: false; message: string }
 
 /**
  * Changes a user's role through the API's documented
  * `PATCH /admin/users/{id}/role` endpoint. The API owns the last-admin guard
  * and the session revocation; this action only reports the outcome.
- *
- * Role-based access to this action is intentionally not enforced yet.
  */
 async function updateUserRole(input: {
   userId: string
@@ -25,6 +24,10 @@ async function updateUserRole(input: {
 
   if (!session) {
     return { ok: false, message: "Sign in before changing a role." }
+  }
+
+  if (toRole(session.user.role) !== "admin") {
+    return { ok: false, message: "Only admins can change roles." }
   }
 
   const { userId, role } = input

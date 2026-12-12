@@ -1,12 +1,10 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 
 import { TrainsConsole } from "@/components/dashboard/trains-console"
-import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { roleFromSegment, roleLabel } from "@/lib/roles"
-import { listTrains, type Train } from "@/lib/trains-api"
+import { listCreatedTrains, listTrains, type Train } from "@/lib/trains-api"
 
 export const metadata: Metadata = {
   title: { absolute: "Trains · RTBS Operations" },
@@ -29,21 +27,11 @@ export default async function TrainsPage({
   // Trains are an admin/operator section; passengers do not have it in their nav.
   if (role !== "admin" && role !== "train_operator") notFound()
 
-  const session =
-    role === "train_operator"
-      ? await auth.api.getSession({ headers: await headers() })
-      : null
-
-  if (role === "train_operator" && !session) notFound()
-
   let trains: Train[] = []
   let loadError: string | null = null
 
   try {
-    trains =
-      role === "admin"
-        ? await listTrains()
-        : await listTrains({ createdByUserId: session?.user.id ?? "" })
+    trains = role === "admin" ? await listTrains() : await listCreatedTrains()
   } catch (error) {
     loadError = errorMessage(error)
   }

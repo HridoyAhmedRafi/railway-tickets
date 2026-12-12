@@ -5,11 +5,21 @@ import paymentController from "./payment.controller.ts";
 import SSLCommerzPayment from "sslcommerz-lts";
 import "dotenv/config";
 import { ApiError } from "../../lib/api-error.ts";
+import {
+  getRequestActor,
+  requireActor,
+  requireRole,
+} from "../../middleware/auth.ts";
 import { bookingCollection } from "../booking/booking.model.ts";
 import { paymentCollection, type IPayment } from "./payment.model.ts";
 
 const paymentRouter = Router();
-paymentRouter.get("/", paymentController.getAllPayments);
+paymentRouter.get(
+  "/",
+  requireActor,
+  requireRole("admin"),
+  paymentController.getAllPayments,
+);
 
 const getSSLCZ = () => {
   return new SSLCommerzPayment(
@@ -19,152 +29,185 @@ const getSSLCZ = () => {
   );
 };
 
-export default paymentRouter;
+paymentRouter.post(
+  "/init",
+  requireActor,
+  requireRole("passenger"),
+  async (req, res) => {
+    const { bookingId } = (req.body ?? {}) as { bookingId?: unknown };
 
-paymentRouter.post("/init", async (req, res) => {
-  const { bookingId } = (req.body ?? {}) as { bookingId?: unknown };
+    if (typeof bookingId !== "string" || !bookingId.trim()) {
+      throw ApiError.validation("bookingId is required.");
+    }
 
-  if (typeof bookingId !== "string" || !bookingId.trim()) {
-    throw ApiError.validation("bookingId is required.");
-  }
+    const id = bookingId.trim();
 
-  const id = bookingId.trim();
+    if (!ObjectId.isValid(id)) {
+      throw ApiError.notFound("Booking not found.");
+    }
 
-  if (!ObjectId.isValid(id)) {
-    throw ApiError.notFound("Booking not found.");
-  }
+    const booking = await bookingCollection.findOne({
+      _id: new ObjectId(id),
+    });
 
-  const booking = await bookingCollection.findOne({
-    _id: new ObjectId(id),
-  });
+    if (!booking) {
+      throw ApiError.notFound("Booking not found.");
+    }
 
-  if (!booking) {
-    throw ApiError.notFound("Booking not found.");
-  }
+    const actor = getRequestActor(req);
 
-  // TODO: verify the caller owns this booking and that it is still payable.
-  // The amount is read from the stored booking, never from the client.
-  const tranId = `RTBS-${booking.trainId.toString().slice(-6)}-${Date.now().toString(36)}-${randomUUID().slice(0, 4)}`;
+    // Hide other passengers' bookings instead of confirming that they exist.
+    if (booking.userId.toString() !== actor.userId) {
+      throw ApiError.notFound("Booking not found.");
+    }
 
-  const data = {
-    total_amount: booking.totalMinor / 100,
-    currency: "BDT",
-    tran_id: tranId,
-    value_a: id,
-    success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
-    fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/fail`,
-    cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel`,
-    ipn_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/ipn`,
-    shipping_method: "Courier",
-    product_name: "Computer.",
-    product_category: "Electronic",
-    product_profile: "general",
-    cus_name: "Customer Name",
-    cus_email: "customer@example.com",
-    cus_add1: "Dhaka",
-    cus_add2: "Dhaka",
-    cus_city: "Dhaka",
-    cus_state: "Dhaka",
-    cus_postcode: "1000",
-    cus_country: "Bangladesh",
-    cus_phone: "01711111111",
-    cus_fax: "01711111111",
-    ship_name: "Customer Name",
-    ship_add1: "Dhaka",
-    ship_add2: "Dhaka",
-    ship_city: "Dhaka",
-    ship_state: "Dhaka",
-    ship_postcode: 1000,
-    ship_country: "Bangladesh",
-  };
+    if (
+      booking.status !== "pending_payment" ||
+      booking.paymentGraceUntil.getTime() <= Date.now()
+    ) {
+      throw new ApiError(
+        409,
+        "BOOKING_NOT_PAYABLE",
+        "This booking can no longer be paid.",
+      );
+    }
 
-  const now = new Date();
+    const paidPayment = await paymentCollection.findOne({
+      bookingId: booking._id,
+      status: "paid",
+    });
 
-  // Persist the attempt before calling the gateway so the transaction id is
-  // recorded even if the checkout never completes.
-  const payment: IPayment = {
-    bookingId: booking._id,
-    userId: booking.userId,
-    provider: "sslcommerz",
-    tranId,
-    providerPaymentId: null,
-    amountMinor: booking.totalMinor,
-    currency: booking.currency,
-    status: "initiated",
-    gatewayUrl: null,
-    validation: null,
-    failureReason: null,
-    flaggedReason: null,
-    adminNote: null,
-    paidAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
+    if (paidPayment) {
+      throw new ApiError(
+        409,
+        "PAYMENT_ALREADY_SUCCEEDED",
+        "This booking is already paid.",
+      );
+    }
 
-  await paymentCollection.insertOne(payment);
+    // The amount is read from the stored booking, never from the client.
+    const tranId = `RTBS-${booking.trainId.toString().slice(-6)}-${Date.now().toString(36)}-${randomUUID()}`;
 
-  let apiResponse: { GatewayPageURL?: unknown };
+    const data = {
+      total_amount: booking.totalMinor / 100,
+      currency: "BDT",
+      tran_id: tranId,
+      value_a: id,
+      success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success`,
+      fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/fail`,
+      cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel`,
+      ipn_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/ipn`,
+      shipping_method: "Courier",
+      product_name: "Computer.",
+      product_category: "Electronic",
+      product_profile: "general",
+      cus_name: "Customer Name",
+      cus_email: "customer@example.com",
+      cus_add1: "Dhaka",
+      cus_add2: "Dhaka",
+      cus_city: "Dhaka",
+      cus_state: "Dhaka",
+      cus_postcode: "1000",
+      cus_country: "Bangladesh",
+      cus_phone: "01711111111",
+      cus_fax: "01711111111",
+      ship_name: "Customer Name",
+      ship_add1: "Dhaka",
+      ship_add2: "Dhaka",
+      ship_city: "Dhaka",
+      ship_state: "Dhaka",
+      ship_postcode: 1000,
+      ship_country: "Bangladesh",
+    };
 
-  try {
-    apiResponse = await getSSLCZ().init(data);
-  } catch (error) {
-    console.error("Payment gateway init failed:", error);
+    const now = new Date();
+
+    // Persist the attempt before calling the gateway so the transaction id is
+    // recorded even if the checkout never completes.
+    const payment: IPayment = {
+      bookingId: booking._id,
+      userId: booking.userId,
+      provider: "sslcommerz",
+      tranId,
+      providerPaymentId: null,
+      amountMinor: booking.totalMinor,
+      currency: booking.currency,
+      status: "initiated",
+      gatewayUrl: null,
+      validation: null,
+      failureReason: null,
+      flaggedReason: null,
+      adminNote: null,
+      paidAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await paymentCollection.insertOne(payment);
+
+    let apiResponse: { GatewayPageURL?: unknown };
+
+    try {
+      apiResponse = await getSSLCZ().init(data);
+    } catch (error) {
+      console.error("Payment gateway init failed:", error);
+      await paymentCollection.updateOne(
+        { tranId },
+        {
+          $set: {
+            status: "failed",
+            failureReason: "Could not reach the payment gateway.",
+            updatedAt: new Date(),
+          },
+        },
+      );
+
+      throw new ApiError(
+        502,
+        "PAYMENT_GATEWAY_ERROR",
+        "The payment gateway could not be reached. Try again.",
+      );
+    }
+
+    const gatewayUrl =
+      typeof apiResponse?.GatewayPageURL === "string"
+        ? apiResponse.GatewayPageURL
+        : null;
+
+    if (!gatewayUrl) {
+      await paymentCollection.updateOne(
+        { tranId },
+        {
+          $set: {
+            status: "failed",
+            failureReason: "The payment gateway did not return a checkout URL.",
+            updatedAt: new Date(),
+          },
+        },
+      );
+
+      throw new ApiError(
+        502,
+        "PAYMENT_GATEWAY_ERROR",
+        "The payment gateway could not start a checkout. Try again.",
+      );
+    }
+
     await paymentCollection.updateOne(
       { tranId },
-      {
-        $set: {
-          status: "failed",
-          failureReason: "Could not reach the payment gateway.",
-          updatedAt: new Date(),
-        },
-      },
+      { $set: { gatewayUrl, updatedAt: new Date() } },
     );
 
-    throw new ApiError(
-      502,
-      "PAYMENT_GATEWAY_ERROR",
-      "The payment gateway could not be reached. Try again.",
-    );
-  }
-
-  const gatewayUrl =
-    typeof apiResponse?.GatewayPageURL === "string"
-      ? apiResponse.GatewayPageURL
-      : null;
-
-  if (!gatewayUrl) {
-    await paymentCollection.updateOne(
-      { tranId },
-      {
-        $set: {
-          status: "failed",
-          failureReason: "The payment gateway did not return a checkout URL.",
-          updatedAt: new Date(),
-        },
-      },
-    );
-
-    throw new ApiError(
-      502,
-      "PAYMENT_GATEWAY_ERROR",
-      "The payment gateway could not start a checkout. Try again.",
-    );
-  }
-
-  await paymentCollection.updateOne(
-    { tranId },
-    { $set: { gatewayUrl, updatedAt: new Date() } },
-  );
-
-  res.send({
-    success: true,
-    bookingId: id,
-    tranId,
-    totalAmount: data.total_amount,
-    url: gatewayUrl,
-    apiResponse,
-  });
-});
+    res.send({
+      success: true,
+      bookingId: id,
+      tranId,
+      totalAmount: data.total_amount,
+      url: gatewayUrl,
+      apiResponse,
+    });
+  },
+);
 
 paymentRouter.post("/success", async (req, res) => {
   const failUrl = `${process.env.CLIENT_HOST_URL}/payment/fail`;
@@ -351,3 +394,5 @@ paymentRouter.post("/cancel", async (req, res) => {
 paymentRouter.post("/ipn", (req, res) => {
   res.redirect(`${process.env.CLIENT_HOST_URL}/payment/ipn`);
 });
+
+export default paymentRouter;

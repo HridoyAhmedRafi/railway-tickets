@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { ApiError } from "../../lib/api-error.ts";
+import { getRequestActor } from "../../middleware/auth.ts";
 import chatService, { type ChatTurn } from "./chat.service.ts";
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -43,26 +44,6 @@ const readHistory = (body: unknown): ChatTurn[] => {
   return turns.slice(-MAX_HISTORY_TURNS);
 };
 
-/** The web action sends the signed-in account; the API derives its role. */
-const readActorUserId = (body: unknown): string | null => {
-  const actor = (body as { actor?: unknown } | null)?.actor;
-
-  if (actor === undefined || actor === null) return null;
-
-  if (typeof actor !== "object") {
-    throw ApiError.validation("actor must be an object.");
-  }
-
-  const userId = (actor as { userId?: unknown }).userId;
-  const id = typeof userId === "string" ? userId.trim() : "";
-
-  if (!id) {
-    throw ApiError.validation("actor.userId is required when actor is provided.");
-  }
-
-  return id;
-};
-
 const createChat = async (req: Request, res: Response) => {
   const body = (req.body ?? {}) as { message?: unknown };
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -77,9 +58,9 @@ const createChat = async (req: Request, res: Response) => {
     );
   }
 
-  const actorUserId = readActorUserId(req.body);
+  const actor = getRequestActor(req);
   const history = readHistory(req.body);
-  const chat = await chatService.createChat(message, actorUserId, history);
+  const chat = await chatService.createChat(message, actor.userId, history);
   res.status(201).send({ data: chat });
 };
 

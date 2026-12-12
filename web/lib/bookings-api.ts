@@ -2,11 +2,9 @@ import { apiRequest } from "@/lib/api-client"
 
 type BookingCount = { count: number }
 
-/** Counts the bookings owned by one account, via the bookings API. */
-async function countMyBookings(userId: string): Promise<number> {
-  const result = await apiRequest<BookingCount>(
-    `/bookings/count?userId=${encodeURIComponent(userId)}`
-  )
+/** Counts the bookings owned by the signed-in account. */
+async function countMyBookings(): Promise<number> {
+  const result = await apiRequest<BookingCount>("/bookings/count")
 
   return result.count
 }
@@ -23,12 +21,6 @@ type BookingInput = {
   trainId: string
   journeyDate: string
   passengers: BookingPassengerInput[]
-}
-
-type BookingActor = {
-  userId: string
-  email: string
-  role: "passenger"
 }
 
 type ApiBookingPassenger = {
@@ -167,13 +159,10 @@ function toBooking(booking: ApiBooking): Booking {
 }
 
 /** Saves the booking as unpaid; the API owns fares, status, and the PNR. */
-function createBooking(
-  input: BookingInput,
-  actor: BookingActor
-): Promise<Booking> {
+function createBooking(input: BookingInput): Promise<Booking> {
   return apiRequest<ApiBooking>("/bookings", {
     method: "POST",
-    body: { ...input, actor },
+    body: input,
   }).then(toBooking)
 }
 
@@ -181,17 +170,17 @@ function createBooking(
  * Loads one booking for its owner. The API returns 404 when the booking does
  * not exist or belongs to somebody else.
  */
-function getBooking(bookingId: string, userId: string): Promise<Booking> {
+function getBooking(bookingId: string): Promise<Booking> {
   return apiRequest<ApiBooking>(
-    `/bookings/${encodeURIComponent(bookingId)}?userId=${encodeURIComponent(userId)}`
+    `/bookings/${encodeURIComponent(bookingId)}`
   ).then(toBooking)
 }
 
-/** All bookings owned by one account, newest first, via the bookings API. */
-function listMyBookings(userId: string): Promise<Booking[]> {
-  return apiRequest<ApiBooking[]>(
-    `/bookings?userId=${encodeURIComponent(userId)}`
-  ).then((bookings) => (Array.isArray(bookings) ? bookings.map(toBooking) : []))
+/** All bookings owned by the signed-in account, newest first. */
+function listMyBookings(): Promise<Booking[]> {
+  return apiRequest<ApiBooking[]>("/bookings").then((bookings) =>
+    Array.isArray(bookings) ? bookings.map(toBooking) : []
+  )
 }
 
 /** Every booking stored for one train, newest first, for the admin view. */
@@ -202,10 +191,10 @@ function listTrainBookings(trainId: string): Promise<Booking[]> {
 }
 
 /** The caller's current unpaid hold, or null when none is open. */
-function getActiveBooking(userId: string): Promise<Booking | null> {
-  return apiRequest<ApiBooking | null>(
-    `/bookings/active?userId=${encodeURIComponent(userId)}`
-  ).then((booking) => (booking ? toBooking(booking) : null))
+function getActiveBooking(): Promise<Booking | null> {
+  return apiRequest<ApiBooking | null>("/bookings/active").then((booking) =>
+    booking ? toBooking(booking) : null
+  )
 }
 
 export {
@@ -218,7 +207,6 @@ export {
 }
 export type {
   Booking,
-  BookingActor,
   BookingGender,
   BookingInput,
   BookingJourney,

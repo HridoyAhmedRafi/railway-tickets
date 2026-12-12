@@ -2,13 +2,9 @@
 
 import { headers } from "next/headers"
 
+import { apiFetch } from "@/lib/api-client"
 import { auth } from "@/lib/auth"
 import { toRole } from "@/lib/roles"
-
-const apiBaseUrl = (process.env.API_URL ?? "http://localhost:5000").replace(
-  /\/+$/,
-  ""
-)
 
 type PaymentInitResult =
   { ok: true; url: string } | { ok: false; message: string }
@@ -18,6 +14,7 @@ type PaymentInitResponse = {
   bookingId?: unknown
   url?: unknown
   apiResponse?: { failedreason?: unknown }
+  error?: { code?: unknown; message?: unknown }
 }
 
 /**
@@ -48,11 +45,9 @@ async function startPayment(bookingId: string): Promise<PaymentInitResult> {
   let response: Response
 
   try {
-    response = await fetch(`${apiBaseUrl}/api/v1/payments/init`, {
+    response = await apiFetch("/payments/init", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ bookingId: id }),
-      cache: "no-store",
+      body: { bookingId: id },
     })
   } catch {
     return {
@@ -75,6 +70,8 @@ async function startPayment(bookingId: string): Promise<PaymentInitResult> {
     typeof payload.url !== "string" ||
     !payload.url
   ) {
+    const apiMessage =
+      typeof payload?.error?.message === "string" ? payload.error.message : ""
     const reason =
       typeof payload?.apiResponse?.failedreason === "string"
         ? payload.apiResponse.failedreason
@@ -82,7 +79,10 @@ async function startPayment(bookingId: string): Promise<PaymentInitResult> {
 
     return {
       ok: false,
-      message: reason || "The payment gateway could not be started. Try again.",
+      message:
+        apiMessage ||
+        reason ||
+        "The payment gateway could not be started. Try again.",
     }
   }
 

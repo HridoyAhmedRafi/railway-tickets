@@ -1,17 +1,13 @@
 import type { Request, Response } from "express";
-import { ApiError } from "../../lib/api-error.ts";
+import { getRequestActor } from "../../middleware/auth.ts";
 import statsService from "./stats.service.ts";
 
 const getOverview = async (req: Request, res: Response) => {
-  const { createdByUserId } = req.query;
-
-  if (createdByUserId !== undefined && typeof createdByUserId !== "string") {
-    throw ApiError.validation("createdByUserId must be a single id.");
-  }
-
-  const overview = await statsService.getOverview(
-    createdByUserId?.trim() || undefined,
-  );
+  const actor = getRequestActor(req);
+  const overview =
+    actor.role === "admin"
+      ? await statsService.getOverview()
+      : await statsService.getOverview(actor.userId);
 
   res.send({ data: overview });
 };

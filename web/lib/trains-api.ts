@@ -52,15 +52,7 @@ type TrainInput = {
   timezone: string
 }
 
-type TrainActor = {
-  userId: string
-  email: string
-  role: "admin" | "train_operator"
-}
-
 type TrainListFilter = {
-  operatorUserId?: string
-  createdByUserId?: string
   origin?: string
   destination?: string
   date?: string
@@ -107,10 +99,6 @@ function toTrain(train: ApiTrain): Train {
 async function listTrains(filter: TrainListFilter = {}): Promise<Train[]> {
   const params = new URLSearchParams()
 
-  if (filter.operatorUserId) params.set("operatorUserId", filter.operatorUserId)
-  if (filter.createdByUserId) {
-    params.set("createdByUserId", filter.createdByUserId)
-  }
   if (filter.origin) params.set("origin", filter.origin)
   if (filter.destination) params.set("destination", filter.destination)
   if (filter.date) params.set("date", filter.date)
@@ -121,9 +109,11 @@ async function listTrains(filter: TrainListFilter = {}): Promise<Train[]> {
   return trains.map(toTrain)
 }
 
-/** Operator console: only the trains this operator created. */
-function listCreatedTrains(operatorUserId: string): Promise<Train[]> {
-  return listTrains({ createdByUserId: operatorUserId })
+/** Operator console: only the trains the signed-in account created. */
+function listCreatedTrains(): Promise<Train[]> {
+  return apiRequest<ApiTrain[]>("/trains/mine").then((trains) =>
+    trains.map(toTrain)
+  )
 }
 
 function getTrain(trainId: string): Promise<Train> {
@@ -132,31 +122,23 @@ function getTrain(trainId: string): Promise<Train> {
   )
 }
 
-function createTrain(input: TrainInput, actor: TrainActor): Promise<Train> {
+function createTrain(input: TrainInput): Promise<Train> {
   return apiRequest<ApiTrain>("/trains", {
     method: "POST",
-    body: { ...input, actor },
+    body: input,
   }).then(toTrain)
 }
 
-function updateTrain(
-  trainId: string,
-  input: TrainInput,
-  actor: TrainActor
-): Promise<Train> {
+function updateTrain(trainId: string, input: TrainInput): Promise<Train> {
   return apiRequest<ApiTrain>(`/trains/${encodeURIComponent(trainId)}`, {
     method: "PATCH",
-    body: { ...input, actor },
+    body: input,
   }).then(toTrain)
 }
 
-function deleteTrain(
-  trainId: string,
-  actor: TrainActor
-): Promise<{ id: string }> {
+function deleteTrain(trainId: string): Promise<{ id: string }> {
   return apiRequest<{ id: string }>(`/trains/${encodeURIComponent(trainId)}`, {
     method: "DELETE",
-    body: { actor },
   })
 }
 
@@ -168,4 +150,4 @@ export {
   listCreatedTrains,
   updateTrain,
 }
-export type { Train, TrainActor, TrainInput, TrainListFilter }
+export type { Train, TrainInput, TrainListFilter }

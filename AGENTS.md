@@ -25,16 +25,16 @@ cd apps/api && npm run typecheck
 
 ## Environment
 
-- Both apps have their own gitignored `.env`. API: `MONGODB_URI`, `SSL_COMMERZ_*`, `CLIENT_HOST_URL`, `SERVER_HOST_URL`. Web: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `API_URL`.
+- Both apps have their own gitignored `.env`; `.env.example` in each lists every key. API: `MONGODB_URI`, `SSL_COMMERZ_*`, `CLIENT_HOST_URL`, `SERVER_HOST_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `API_INTERNAL_SECRET`. Web: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `API_URL`, `API_INTERNAL_SECRET`.
 - Both hardcode database `railway-tickets-db`; point both `MONGODB_URI` values at the same database. Better Auth owns `user`/`session`; the API only reads `user.role` and writes roles.
 - The web server calls the API through `API_URL` (default `http://localhost:5000`). Payment callbacks redirect to `CLIENT_HOST_URL`, which must be reachable by the browser, not just the API.
 
 ## Architecture and auth
 
 - `apps/api/src/server.ts` boots on hardcoded port 5000. `src/app.ts` mounts `/api/v1` and the `{ error: { code, message } }` handler. `src/routes/index.ts` is the route map; each module is `route` -> `controller` -> `service` -> `model`.
-- Better Auth is mounted in **web** at `/api/auth/[...all]`, not in the API. The API has no session validation, authorization middleware, Zod, or rate limiting.
+- Better Auth is mounted in **web** at `/api/auth/[...all]`, not in the API. The API has no session-cookie support; instead the web server mints a 120-second HMAC actor token (`web/lib/api-auth.ts`, `API_INTERNAL_SECRET`) and sends it as `x-rtbs-actor`. `apps/api/src/middleware/auth.ts` verifies it (`requireActor`, `requireRole`) and attaches `{ userId, email, role }` to the request. There is still no Zod, rate limiting, CORS, security headers, or audit log.
 - Web server actions (`web/app/**/actions.ts`) derive the actor from `auth.api.getSession({ headers: await headers() })`. Never read role/userId from browser input there.
-- The API currently trusts the self-asserted `actor` body and `?userId=` query for authorization. That is prototype-only and violates the docs: do not call API mutations directly from the browser or treat these checks as security. Payment `/init` also has a TODO for ownership/payable checks.
+- The API no longer accepts an `actor` body, `?userId=`, or `?createdByUserId=`. Public routes are train reads and availability; payment callbacks (`/payments/success|fail|cancel|ipn`) are unauthenticated but validated with SSLCOMMERZ. Everything else needs the actor token: `apiRequest` sends it when a Better Auth session exists, and the API answers `401` when it does not. `/payments/init` now checks ownership, `pending_payment` + grace, and an existing paid attempt.
 - Web is a client only: `web/lib/*-api.ts` wraps `apiRequest`. Keep fares, availability, roles, and status transitions in the API. Better Auth reading Mongo is the existing exception.
 - API success payloads are `{ data }`; `web/lib/api-client.ts` rejects anything else. API errors use `ApiError`.
 - Payment `/init` persists an `initiated` payment keyed by `tranId`; `/success` validates with SSLCOMMERZ, checks amount/currency server-side, flips the booking to `payment_confirmed`, and marks the payment `paid`; `/fail` and `/cancel` mark it failed/cancelled. `/ipn` is a redirect stub.
@@ -52,7 +52,7 @@ cd apps/api && npm run typecheck
 
 - `docs/` is the approved product spec. Start with `docs/00-governance/PROJECT_REFERENCE.md`, `PRD.md`, `BUSINESS-RULES.md`, `docs/02-architecture/ARCHITECTURE-REVIEW.md`, then `docs/03-database/`, `docs/04-api/`, and `docs/05-quality/`.
 - The docs still say "no application code" and the tracker says 0/86 tasks done, while this tree has code. Do not update progress or approved decisions without evidence and approval.
-- Verified divergences: backend language (code is TS; docs leave JS/TS open), auth location (web vs `/api/v1/auth`), booking statuses (`payment_confirmed` etc. vs `confirmed`/`cancelled`/`expired`), missing segment allocation, missing shared package, missing API auth/validation/rate limits, and no tests. Surface conflicts instead of silently picking a side.
+- Verified divergences: backend language (code is TS; docs leave JS/TS open), auth location (web vs `/api/v1/auth`), auth transport (web-minted HMAC actor token vs documented session/`Authorization: Bearer`), booking statuses (`payment_confirmed` etc. vs `confirmed`/`cancelled`/`expired`), missing segment allocation, missing shared package, missing API input validation/rate limits/security headers/audit log, and no tests. Surface conflicts instead of silently picking a side.
 - Preserve IDs (`D-*`, `BR-*`, `FR-*`, `INV-*`, `US-*`, `T-*`, `ST-*`); add rather than renumber. Do not implement deferred `D-19...D-30`.
 - Easy-to-break product rules: BDT integer poisha only; `totalMinor = farePerPassengerMinor × passengerCount`; **no refunds** (cancellation releases seats only); 1-4 passengers; 10-minute hold + 2-minute grace capped at departure; booking closes 5 minutes before departure; PNR is 10 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`; roles are `passenger`/`train_operator`/`admin`.
 - Segment allocation is `[fromSeq, toSeq)` with conflict predicate `a.fromSeq < b.toSeq && b.fromSeq < a.toSeq`. SSLCOMMERZ is the only payment provider; IPN/validation is authoritative.

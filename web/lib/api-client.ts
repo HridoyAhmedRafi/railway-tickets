@@ -1,3 +1,13 @@
+import { headers as serverHeaders } from "next/headers"
+
+import { mintActorToken } from "@/lib/api-auth"
+import { auth } from "@/lib/auth"
+import { toRole } from "@/lib/roles"
+
+// Server-only: this module reads the Better Auth session and mints the
+// short-lived actor token the API requires. Do not import it in a client
+// component.
+
 const apiBaseUrl = (process.env.API_URL ?? "http://localhost:5000").replace(
   /\/+$/,
   ""
@@ -26,28 +36,50 @@ type ApiPayload<T> = {
   error?: { code?: string; message?: string }
 }
 
+/** Builds the short-lived actor token from the Better Auth session. */
+async function actorToken(): Promise<string | null> {
+  try {
+    const session = await auth.api.getSession({
+      headers: await serverHeaders(),
+    })
+
+    if (!session) return null
+
+    return mintActorToken({
+      userId: session.user.id,
+      email: session.user.email,
+      role: toRole(session.user.role),
+    })
+  } catch {
+    // Public reads still work without a session; protected routes return 401.
+    return null
+  }
+}
+
 /**
- * Calls the Express API. The web app is a client only: it never reads MongoDB
- * or decides authoritative values itself.
+ * Calls the Express API and returns the raw response. The web server is the
+ * only caller; identity is carried in a signed header, never in the body.
  */
-async function apiRequest<T>(
+async function apiFetch(
   path: string,
   options: ApiRequestOptions = {}
-): Promise<T> {
-  const headers: Record<string, string> = { accept: "application/json" }
+): Promise<Response> {
+  const requestHeaders: Record<string, string> = { accept: "application/json" }
+  const token = await actorToken()
+
+  if (token) requestHeaders["x-rtbs-actor"] = token
+
   let body: string | undefined
 
   if (options.body !== undefined) {
-    headers["content-type"] = "application/json"
+    requestHeaders["content-type"] = "application/json"
     body = JSON.stringify(options.body)
   }
 
-  let response: Response
-
   try {
-    response = await fetch(`${apiBaseUrl}/api/v1${path}`, {
+    return await fetch(`${apiBaseUrl}/api/v1${path}`, {
       method: options.method ?? "GET",
-      headers,
+      headers: requestHeaders,
       body,
       cache: "no-store",
     })
@@ -58,6 +90,17 @@ async function apiRequest<T>(
       "The API could not be reached. Make sure the API server is running."
     )
   }
+}
+
+/**
+ * Calls the Express API. The web app is a client only: it never reads MongoDB
+ * or decides authoritative values itself.
+ */
+async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {}
+): Promise<T> {
+  const response = await apiFetch(path, options)
 
   let payload: ApiPayload<T> | null = null
 
@@ -86,5 +129,5 @@ async function apiRequest<T>(
   return payload.data as T
 }
 
-export { apiRequest, ApiError }
+export { apiFetch, apiRequest, ApiError }
 export type { ApiRequestOptions }

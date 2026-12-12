@@ -177,7 +177,7 @@ async function OperatorOverview({
   let loadError: string | null = null
 
   try {
-    overview = await getOverview(userId)
+    overview = await getOverview()
   } catch (error) {
     loadError = errorMessage(
       error,
@@ -219,7 +219,7 @@ async function PassengerOverview({
   let loadError: string | null = null
 
   try {
-    bookings = await countMyBookings(userId)
+    bookings = await countMyBookings()
   } catch (error) {
     loadError = errorMessage(
       error,

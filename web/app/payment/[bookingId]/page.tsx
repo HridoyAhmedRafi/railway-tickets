@@ -110,7 +110,7 @@ export default async function PaymentPage({ params }: PaymentPageProps) {
 
   if (role === "passenger") {
     try {
-      booking = await getBooking(bookingId, session.user.id)
+      booking = await getBooking(bookingId)
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         loadError = "not-found"
