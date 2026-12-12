@@ -6,13 +6,13 @@ import {
   ArrowRight,
   CalendarDays,
   Clock,
-  RefreshCw,
   Ticket,
   TrainFront,
   Users,
 } from "lucide-react"
 
 import { Pagination } from "@/components/dashboard/pagination"
+import { RetryButton } from "@/components/dashboard/retry-button"
 import { ApiError } from "@/lib/api-client"
 import { auth } from "@/lib/auth"
 import {
@@ -270,6 +270,29 @@ function errorMessage(error: unknown): string {
     : "Your bookings could not be loaded right now."
 }
 
+const retryButtonClass =
+  "border-red-700/30 bg-transparent text-red-800 hover:bg-red-700/10 focus-visible:ring-red-700 focus-visible:ring-offset-red-50 dark:border-red-300/40 dark:text-red-200 dark:hover:bg-red-300/10 dark:focus-visible:ring-red-300 dark:focus-visible:ring-offset-red-950"
+
+/** Inline failure notice for a list fetch that the page could not complete. */
+function LoadError({ message }: { message: string }) {
+  return (
+    <div
+      role="alert"
+      className="mt-8 flex flex-wrap items-start justify-between gap-4 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
+    >
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold text-red-800 dark:text-red-200">
+          Bookings could not be loaded
+        </p>
+        <p className="mt-1 text-[13.5px] leading-[1.55] text-red-800/80 dark:text-red-200/80">
+          {message}
+        </p>
+      </div>
+      <RetryButton className={retryButtonClass} />
+    </div>
+  )
+}
+
 const headCellClass =
   "px-4 py-2.5 text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap uppercase"
 
@@ -336,21 +359,7 @@ async function StaffBookings({
       </header>
 
       {loadError ? (
-        <div
-          role="alert"
-          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
-        >
-          <p className="text-[14px] text-red-800 dark:text-red-200">
-            {loadError}
-          </p>
-          <Link
-            href={`${base}/bookings`}
-            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-800 underline decoration-red-700/40 underline-offset-2 hover:text-red-900 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-red-50 focus-visible:outline-none dark:text-red-200 dark:decoration-red-300/40 dark:hover:text-red-100 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-red-950"
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            Try again
-          </Link>
-        </div>
+        <LoadError message={loadError} />
       ) : bookings.length === 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-12 text-center">
           <Ticket
@@ -571,21 +580,7 @@ export default async function BookingsPage({
       </div>
 
       {loadError ? (
-        <div
-          role="alert"
-          className="mt-8 rounded-xl border border-red-700/20 bg-red-50 px-5 py-4 dark:border-red-400/30 dark:bg-red-950/40"
-        >
-          <p className="text-[14px] text-red-800 dark:text-red-200">
-            {loadError}
-          </p>
-          <Link
-            href="/dashboard/passenger/bookings"
-            className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-800 underline decoration-red-700/40 underline-offset-2 hover:text-red-900 focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 focus-visible:ring-offset-red-50 focus-visible:outline-none dark:text-red-200 dark:decoration-red-300/40 dark:hover:text-red-100 dark:focus-visible:ring-red-400 dark:focus-visible:ring-offset-red-950"
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            Try again
-          </Link>
-        </div>
+        <LoadError message={loadError} />
       ) : bookings.length === 0 ? (
         <div className="mt-8 rounded-xl border border-dashed border-forest-900/20 bg-paper/60 px-5 py-12 text-center">
           <Ticket

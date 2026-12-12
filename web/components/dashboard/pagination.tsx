@@ -1,5 +1,7 @@
-import Link from "next/link"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+"use client"
+
+import Link, { useLinkStatus } from "next/link"
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -11,7 +13,7 @@ type PaginationProps = {
 }
 
 const itemClass =
-  "inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-forest-900/15 px-2.5 text-[13px] font-semibold text-forest-900 tabular-nums transition-colors hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
+  "relative inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-forest-900/15 px-2.5 text-[13px] font-semibold text-forest-900 tabular-nums transition-colors hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
 
 const activeClass =
   "border-forest-800 bg-forest-800 text-paper hover:bg-forest-800"
@@ -20,6 +22,24 @@ const disabledClass = "pointer-events-none opacity-40"
 
 function pageHref(basePath: string, page: number): string {
   return `${basePath}?page=${page}`
+}
+
+/**
+ * Sits inside a pagination link and fades in while that page is loading, so a
+ * click is acknowledged even before the route fallback appears.
+ */
+function PendingHint() {
+  const { pending } = useLinkStatus()
+
+  return (
+    <Loader2
+      aria-hidden="true"
+      className={cn(
+        "absolute -top-1 -right-1 size-3.5 animate-spin rounded-full bg-paper text-forest-700 transition-opacity duration-150 motion-reduce:animate-none",
+        pending ? "opacity-100" : "opacity-0"
+      )}
+    />
+  )
 }
 
 /** Always shows the first/last page plus the current page and its neighbours. */
@@ -74,6 +94,7 @@ function Pagination({
               className={itemClass}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
+              <PendingHint />
             </Link>
           )}
         </li>
@@ -103,6 +124,7 @@ function Pagination({
                   className={itemClass}
                 >
                   {entry}
+                  <PendingHint />
                 </Link>
               )}
             </li>
@@ -122,6 +144,7 @@ function Pagination({
               className={itemClass}
             >
               <ChevronRight className="size-4" aria-hidden="true" />
+              <PendingHint />
             </Link>
           )}
         </li>
