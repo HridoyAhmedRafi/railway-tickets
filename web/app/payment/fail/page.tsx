@@ -1,13 +1,12 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import Link from "next/link"
 import { TriangleAlert } from "lucide-react"
 
 import { PaymentResult } from "@/components/payment/payment-result"
 import { UnpaidBookingCard } from "@/components/payment/unpaid-booking-card"
-import { auth } from "@/lib/auth"
 import { getActiveBooking, type Booking } from "@/lib/bookings-api"
 import { toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 
 export const metadata: Metadata = {
   title: { absolute: "Payment failed · RTBS" },
@@ -22,7 +21,7 @@ const secondaryActionClass =
   "inline-flex h-11 items-center justify-center rounded-lg border border-forest-900/20 px-5 text-[14px] font-semibold text-forest-900 transition-colors hover:bg-forest-900/5 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper focus-visible:outline-none motion-reduce:transition-none"
 
 export default async function PaymentFailPage() {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   let activeBooking: Booking | null = null
 

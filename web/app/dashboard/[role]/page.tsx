@@ -1,10 +1,8 @@
 import Link from "next/link"
-import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 import { ArrowRight, Search, Ticket, UserCog } from "lucide-react"
 
 import { MonitoringOverview } from "@/components/dashboard/monitoring-overview"
-import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { countMyBookings } from "@/lib/bookings-api"
 import {
@@ -13,6 +11,7 @@ import {
   roleLabel,
   type Role,
 } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import { getOverview, type Overview } from "@/lib/stats-api"
 
 const cardClass = "rounded-xl border border-forest-900/12 bg-paper p-5"
@@ -295,7 +294,7 @@ export default async function RoleDashboardPage({
 
   if (!role) notFound()
 
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
   const base = dashboardPath(role)
 
   return (

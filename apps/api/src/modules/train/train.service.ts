@@ -1,12 +1,21 @@
 import { ObjectId, type Filter } from "mongodb";
 import { ApiError } from "../../lib/api-error.ts";
 import type { Actor } from "../../lib/actor.ts";
+import ttlCache from "../../lib/ttl-cache.ts";
 import {
   trainCollection,
   type ICoachTemplate,
   type IFare,
   type ITrain,
 } from "./train.model.ts";
+
+/**
+ * Public train reads change only when staff edit the catalog, so they are
+ * cached for 30 s. The same window is advertised in `Cache-Control`
+ * (`train.controller.ts`) so a proxy and the API agree on freshness.
+ */
+const TRAIN_CACHE_TTL_MS = 30_000;
+const TRAIN_CACHE_PREFIX = "trains:";
 
 const MAX_FARE_MINOR = 10_000_000;
 const MAX_CAPACITY = 1000;
@@ -257,7 +266,25 @@ const bookingCutoff = (
   return new Date(departure.getTime() - BOOKING_CUTOFF_MINUTES * 60_000);
 };
 
-const loadAllTrains = async (
+/**
+ * Cache key for a public train list. Actor-scoped lists (an operator's own
+ * trains) are per-caller, so they are never cached or shared.
+ */
+const publicListCacheKey = (filter: TrainListFilter): string | null => {
+  if (filter.operatorUserId || filter.createdByUserId) return null;
+
+  const part = (value: string | undefined): string =>
+    value ? value.trim().replace(/\s+/g, " ").toLowerCase() : "";
+
+  return [
+    `${TRAIN_CACHE_PREFIX}list`,
+    part(filter.origin),
+    part(filter.destination),
+    filter.date ?? "",
+  ].join(":");
+};
+
+const queryTrains = async (
   filter: TrainListFilter = {}
 ): Promise<TrainSummary[]> => {
   const query: Filter<ITrain> = {};
@@ -305,10 +332,38 @@ const loadAllTrains = async (
     .map(toSummary);
 };
 
+/**
+ * Public list read, cached for `TRAIN_CACHE_TTL_MS`. The `date` filter depends
+ * on the wall clock, so a cached page can keep a train for up to 30 s past its
+ * booking cutoff — the same delay the HTTP `Cache-Control` header advertises.
+ */
+const loadAllTrains = async (
+  filter: TrainListFilter = {}
+): Promise<TrainSummary[]> => {
+  const cacheKey = publicListCacheKey(filter);
+
+  if (cacheKey) {
+    const cached = ttlCache.get<TrainSummary[]>(cacheKey);
+
+    if (cached) return cached;
+  }
+
+  const trains = await queryTrains(filter);
+
+  if (cacheKey) ttlCache.set(cacheKey, trains, TRAIN_CACHE_TTL_MS);
+
+  return trains;
+};
+
 const loadTrain = async (trainId: string): Promise<TrainSummary> => {
   if (!ObjectId.isValid(trainId)) {
     throw ApiError.notFound("That train could not be found.");
   }
+
+  const cacheKey = `${TRAIN_CACHE_PREFIX}item:${trainId}`;
+  const cached = ttlCache.get<TrainSummary>(cacheKey);
+
+  if (cached) return cached;
 
   const train = await trainCollection.findOne({ _id: new ObjectId(trainId) });
 
@@ -316,7 +371,10 @@ const loadTrain = async (trainId: string): Promise<TrainSummary> => {
     throw ApiError.notFound("That train could not be found.");
   }
 
-  return toSummary(train);
+  const summary = toSummary(train);
+  ttlCache.set(cacheKey, summary, TRAIN_CACHE_TTL_MS);
+
+  return summary;
 };
 
 const createTrain = async (
@@ -352,6 +410,8 @@ const createTrain = async (
   };
 
   const result = await trainCollection.insertOne(doc);
+
+  ttlCache.clear(TRAIN_CACHE_PREFIX);
 
   return toSummary({ ...doc, _id: result.insertedId });
 };
@@ -412,6 +472,8 @@ const updateTrain = async (
     { $set: { ...fields, updatedAt } }
   );
 
+  ttlCache.clear(TRAIN_CACHE_PREFIX);
+
   return toSummary({ ...train, ...fields, updatedAt });
 };
 
@@ -439,6 +501,8 @@ const deleteTrain = async (
   }
 
   await trainCollection.deleteOne({ _id: id });
+
+  ttlCache.clear(TRAIN_CACHE_PREFIX);
 
   return { id: trainId };
 };

@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import {
@@ -14,7 +13,6 @@ import {
 import { Pagination } from "@/components/dashboard/pagination"
 import { RetryButton } from "@/components/dashboard/retry-button"
 import { ApiError } from "@/lib/api-client"
-import { auth } from "@/lib/auth"
 import {
   listAllBookings,
   listMyBookings,
@@ -22,6 +20,7 @@ import {
   type PageMeta,
 } from "@/lib/bookings-api"
 import { dashboardPath, roleFromSegment } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import {
   bdt,
   durationLabel,
@@ -537,7 +536,7 @@ export default async function BookingsPage({
     return <StaffBookings role={role} page={page} />
   }
 
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session) notFound()
 

@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import type { ReactNode } from "react"
@@ -18,9 +17,9 @@ import { PaymentNowButton } from "@/components/payment/payment-now-button"
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 import { ApiError } from "@/lib/api-client"
-import { auth } from "@/lib/auth"
 import { getBooking, type Booking } from "@/lib/bookings-api"
 import { dashboardPath, toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import {
   bdt,
   durationLabel,
@@ -97,7 +96,7 @@ function PaymentStatePanel({
 export default async function PaymentPage({ params }: PaymentPageProps) {
   const { bookingId } = await params
 
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session) {
     redirect(`/login?redirect=${encodeURIComponent(`/payment/${bookingId}`)}`)

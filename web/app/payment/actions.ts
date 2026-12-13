@@ -1,10 +1,8 @@
 "use server"
 
-import { headers } from "next/headers"
-
 import { apiFetch } from "@/lib/api-client"
-import { auth } from "@/lib/auth"
 import { toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 
 type PaymentInitResult =
   { ok: true; url: string } | { ok: false; message: string }
@@ -22,7 +20,7 @@ type PaymentInitResponse = {
  * endpoint. The browser never calls the gateway directly.
  */
 async function startPayment(bookingId: string): Promise<PaymentInitResult> {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session || toRole(session.user.role) !== "passenger") {
     return {

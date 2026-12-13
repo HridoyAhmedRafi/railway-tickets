@@ -1,10 +1,8 @@
 "use server"
 
-import { headers } from "next/headers"
-
 import { ApiError } from "@/lib/api-client"
-import { auth } from "@/lib/auth"
 import { createChat, type ChatTurn } from "@/lib/chat-api"
+import { getSession } from "@/lib/session"
 
 const MAX_HISTORY_TURNS = 8
 const MAX_HISTORY_CONTENT_LENGTH = 2000
@@ -53,7 +51,7 @@ async function sendChat(
     return { ok: false, message: "Type a message first." }
   }
 
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session) {
     return { ok: false, message: "Sign in to send a chat message." }

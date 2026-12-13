@@ -90,6 +90,18 @@ ignored `401`, operand of public train read `200`.
 - [ ] Re-read the role from MongoDB for sensitive actions so a stale session
       cannot keep staff privileges after a demotion. (The token TTL is 120 s and
       role changes revoke sessions, but a re-read is still the safe fix.)
+- [x] Serve the Better Auth session from a signed cookie cache so the dashboard
+      layout, the page, and every `apiRequest` stop making a MongoDB round trip
+      per read (`web/lib/auth.ts`, `cookieCache`, `maxAge: 60`). Tradeoff: a
+      revoked session or a changed role still resolves from the cache for up to
+      60 s, because revocation cannot delete a cookie that was already issued —
+      this is why `maxAge` is 60 s and not the 300 s default. Measured
+      2026-12-13: `GET /api/auth/get-session` 181 ms → 32 ms.
+- [x] Resolve the session through one memoized helper instead of calling
+      `auth.api.getSession` at each site (`web/lib/session.ts`, `React.cache`),
+      so the layout, the page, and every server-side API call share one
+      resolution per render. Measured 2026-12-13 with the cookie cache stripped
+      to force the database path: `/dashboard/admin` 396 ms → 278 ms.
 - [x] Return `401` for missing/invalid sessions and a consistent
       `{ error: { code, message } }` envelope.
 - [x] Make the web `apiRequest` helper forward the credential; keep the
@@ -375,6 +387,20 @@ ignored `401`, operand of public train read `200`.
 - [ ] Review open redirects (`/login?redirect=`) and image URLs on avatars
       (validate scheme/host or proxy them).
 - [ ] Confirm `Cache-Control: no-store` for all PII responses.
+- [x] Cache public train reads for 30 s in-process and advertise the same
+      window: `apps/api/src/lib/ttl-cache.ts`, the list/detail reads in
+      `train.service.ts`, and `train.controller.ts`. The key is the normalized
+      origin/destination/date triple, `GET /trains/{id}` is keyed by train id,
+      `GET /trains/mine` stays `private, no-store`, and create/update/delete
+      clear the train keys so staff edits show up immediately. Measured
+      2026-12-13 (dev server): warm list 6-10 ms vs 55-87 ms cold, detail
+      4 ms vs 151 ms, and a request 31 s later paid the database again.
+- [x] Compress API responses with brotli/gzip and `Vary: Accept-Encoding`
+      (`apps/api/src/middleware/compress.ts`, mounted in `app.ts`). No new
+      dependency: Node `zlib` over the buffered body at `res.end`. Small bodies,
+      `204`/`304`, and `HEAD` stay plain. Measured 2026-12-13: `GET /trains`
+      9537 B → 1153 B brotli / 1283 B gzip, `GET /bookings/all?pageSize=5`
+      4322 B → 1265 B, with no measurable latency change on a warm cache.
 - [ ] Align docs with reality: auth location (`web` vs `/api/v1/auth`), booking
       status names, `/ipn` behavior, and the missing shared package.
 - [ ] Add load tests for the auth/payment/booking paths (k6).
@@ -401,6 +427,10 @@ approval; this matches the repo rule of one approved `T-###` task at a time.
 ```bash
 # web
 cd web && npm run lint && npm run typecheck
+
+# performance (after every performance-relevant change; see
+# docs/05-quality/PERFORMANCE-BASELINE.md)
+cd apps/api && node scripts/perf-probe.mjs --runs=10
 
 # api (typecheck works; build is broken until SEC-14)
 cd apps/api && npm run typecheck
@@ -461,6 +491,10 @@ The `x-rtbs-actor` token is HS256: `base64url(JSON payload)` + "." +
   `payment_confirmed`/`payment_cancelled`/`payment_expired`.
 - Docs require the API to validate sessions; code validates a web-minted actor
   token instead, with no per-request role re-read from MongoDB.
+- `web/lib/auth.ts` serves Better Auth sessions from a signed cookie cache for up
+  to 60 s, so a read inside that window is not checked against the `session`
+  collection; revocation takes effect when the cache expires, on sign-out, or
+  when the client refreshes the cookie.
 - Docs require Zod, rate limits, audit logs, and IPN authority; none are
   implemented.
 - Docs require email verification; `web/lib/auth.ts` disables it.

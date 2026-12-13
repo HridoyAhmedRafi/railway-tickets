@@ -1,11 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { headers } from "next/headers"
 
-import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import {
   createTrain as createTrainRequest,
   deleteTrain as deleteTrainRequest,
@@ -21,7 +20,7 @@ type TrainActionResult =
  * created a train: the API derives the actor from the signed session.
  */
 async function currentStaffRole(): Promise<"admin" | "train_operator" | null> {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session) return null
 

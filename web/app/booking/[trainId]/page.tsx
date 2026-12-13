@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import {
@@ -16,9 +15,9 @@ import { PassengerDetailsForm } from "@/components/booking/passenger-details-for
 import { SiteFooter } from "@/components/shared/site-footer"
 import { SiteHeader } from "@/components/shared/site-header"
 import { ApiError } from "@/lib/api-client"
-import { auth } from "@/lib/auth"
 import { getActiveBooking, type Booking } from "@/lib/bookings-api"
 import { toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import { stationByCode } from "@/lib/stations"
 import {
   bdt,
@@ -137,7 +136,7 @@ export default async function BookingPage({
   let activeBooking: Booking | null = null
 
   if (train && !closed) {
-    const session = await auth.api.getSession({ headers: await headers() })
+    const session = await getSession()
 
     if (session && toRole(session.user.role) === "passenger") {
       try {

@@ -6,8 +6,11 @@ import express, {
 } from "express";
 import router from "./routes/index.ts";
 import { ApiError } from "./lib/api-error.ts";
+import { compressResponses } from "./middleware/compress.ts";
 
 const app: Express = express();
+
+app.use(compressResponses);
 
 app.use(express.urlencoded({ extended: true }));
 

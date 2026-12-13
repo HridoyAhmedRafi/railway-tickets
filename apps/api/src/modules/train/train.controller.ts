@@ -3,6 +3,12 @@ import { ApiError } from "../../lib/api-error.ts";
 import { getRequestActor } from "../../middleware/auth.ts";
 import trainService, { type TrainInput } from "./train.service.ts";
 
+/**
+ * Advertises the same 30 s freshness window the service cache uses, so a
+ * browser or proxy in front of the API does not refetch on every render.
+ */
+const PUBLIC_CACHE_CONTROL = "public, max-age=30, stale-while-revalidate=30";
+
 const readTrainInput = (body: unknown): TrainInput => {
   const value = (body ?? {}) as Record<string, unknown>;
 
@@ -44,7 +50,7 @@ const getAllTrains = async (req: Request, res: Response) => {
     destination,
     date,
   });
-  res.send({ data: trains });
+  res.set("Cache-Control", PUBLIC_CACHE_CONTROL).send({ data: trains });
 };
 
 /** Operator console: only the trains created by the signed-in account. */
@@ -53,12 +59,13 @@ const getMyTrains = async (req: Request, res: Response) => {
   const trains = await trainService.loadAllTrains({
     createdByUserId: actor.userId,
   });
-  res.send({ data: trains });
+  // Per-account data: never cacheable, by the API or by a shared proxy.
+  res.set("Cache-Control", "private, no-store").send({ data: trains });
 };
 
 const getTrainById = async (req: Request, res: Response) => {
   const train = await trainService.loadTrain(readTrainId(req));
-  res.send({ data: train });
+  res.set("Cache-Control", PUBLIC_CACHE_CONTROL).send({ data: train });
 };
 
 const createTrain = async (req: Request, res: Response) => {

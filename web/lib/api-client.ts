@@ -1,8 +1,6 @@
-import { headers as serverHeaders } from "next/headers"
-
 import { mintActorToken } from "@/lib/api-auth"
-import { auth } from "@/lib/auth"
 import { toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 
 // Server-only: this module reads the Better Auth session and mints the
 // short-lived actor token the API requires. Do not import it in a client
@@ -40,9 +38,7 @@ type ApiPayload<T> = {
 /** Builds the short-lived actor token from the Better Auth session. */
 async function actorToken(): Promise<string | null> {
   try {
-    const session = await auth.api.getSession({
-      headers: await serverHeaders(),
-    })
+    const session = await getSession()
 
     if (!session) return null
 

@@ -43,6 +43,7 @@ The MVP deliberately excludes fare classes, VAT, service fees, refunds, waitlist
 | [Edge Cases](../01-product/EDGE-CASES.md) | 191 edge cases with expected behaviour and references |
 | [Roadmap](../06-execution/ROADMAP.md) | Phases 0–6, estimates, milestones, MVP gate, backlog |
 | [Testing](../05-quality/TESTING.md) | Test pyramid, concurrency/payment/load/security tests, CI, DoD |
+| [Performance Baseline](../05-quality/PERFORMANCE-BASELINE.md) | Repeatable local probe, current medians/p95, how they map to the latency NFR |
 | [Architecture Review](../02-architecture/ARCHITECTURE-REVIEW.md) | Senior architecture/database review, findings, decisions, and implementation blockers |
 | [System Architecture](../02-architecture/SYSTEM-ARCHITECTURE.md) | Complete frontend, backend, database, deployment, security, and reliability architecture |
 | [Technology Stack](../02-architecture/TECH-STACK.md) | Recommended frontend, backend, database, provider, testing, deployment, and monitoring technologies |

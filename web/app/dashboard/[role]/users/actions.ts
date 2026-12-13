@@ -1,11 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { headers } from "next/headers"
 
-import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { isRole, roleLabel, toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import { updateUserRole as changeUserRole } from "@/lib/users-api"
 
 type UpdateRoleResult =
@@ -20,7 +19,7 @@ async function updateUserRole(input: {
   userId: string
   role: string
 }): Promise<UpdateRoleResult> {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session) {
     return { ok: false, message: "Sign in before changing a role." }

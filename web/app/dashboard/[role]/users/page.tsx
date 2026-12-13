@@ -1,15 +1,14 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 
 import {
   UsersTable,
   type ConsoleUserRow,
 } from "@/components/dashboard/users-table"
-import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import { roleFromSegment } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 import { listUsers } from "@/lib/users-api"
 
 export const metadata: Metadata = {
@@ -26,8 +25,7 @@ export default async function UsersPage({
   // in their nav. Access is still not role-gated (no admin check yet).
   if (role !== "admin") notFound()
 
-  const requestHeaders = await headers()
-  const session = await auth.api.getSession({ headers: requestHeaders })
+  const session = await getSession()
 
   let users: ConsoleUserRow[] = []
   let loadError: string | null = null

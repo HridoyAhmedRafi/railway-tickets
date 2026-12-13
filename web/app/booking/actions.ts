@@ -1,8 +1,5 @@
 "use server"
 
-import { headers } from "next/headers"
-
-import { auth } from "@/lib/auth"
 import { ApiError } from "@/lib/api-client"
 import {
   createBooking as createBookingRequest,
@@ -11,6 +8,7 @@ import {
   type BookingInput,
 } from "@/lib/bookings-api"
 import { toRole } from "@/lib/roles"
+import { getSession } from "@/lib/session"
 
 type BookingActionResult =
   | { ok: true; booking: Booking }
@@ -21,7 +19,7 @@ type BookingActionResult =
  * owns a booking: the actor comes from the Better Auth session.
  */
 async function currentPassenger(): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: await headers() })
+  const session = await getSession()
 
   if (!session) return null
 
