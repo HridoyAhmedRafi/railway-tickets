@@ -1,3 +1,4 @@
+/// <reference path="../../types/sslcommerz-lts.d.ts" />
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
